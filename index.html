@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#14100c">
+  <title>群英列传 | 名著英雄对战</title>
+  <link rel="stylesheet" href="styles.css">
+
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="群英列传主页"><span class="brand-mark">群</span><span>群英列传 · HEROES OF THE CLASSICS</span></a>
+      <span class="top-meta">卷 一 · 三国演义</span>
+    </header>
+
+    <section class="view active" id="home-view">
+      <div class="home-grid">
+        <div>
+          <div class="eyebrow">群雄逐鹿 · 一卷一英雄</div>
+          <h1>群英<br>列传</h1>
+          <p class="subtitle">千秋人物，皆入此卷。</p>
+          <label class="profile" for="player-name">跑者代号 <input id="player-name" maxlength="14" value="跑者" autocomplete="nickname"></label>
+          <div class="mode-select">
+            <button class="mode-card" id="classic-button">
+              <span class="mode-card-icon">▶</span>
+              <span class="mode-card-title">跑酷</span>
+              <span class="mode-card-sub">无尽奔跑 · 收集金币 · 冲榜</span>
+              <span class="mode-card-go">进入跑酷大厅 →</span>
+            </button>
+            <button class="mode-card" id="challenge-button">
+              <span class="mode-card-icon">⚔</span>
+              <span class="mode-card-title">副本</span>
+              <span class="mode-card-sub">名著对战 · 一卷一英雄</span>
+              <span class="mode-card-go">进入副本大厅 →</span>
+            </button>
+          </div>
+        </div>
+        <div class="home-art" aria-label="群英列传英雄卷轴插画">
+          <span class="art-label">列传卷 · 第 壹 卷</span>
+          <span class="art-seal" aria-hidden="true"><svg viewBox="0 0 200 200">
+            <rect x="20" y="20" width="160" height="160" rx="8" fill="#b03a2e" stroke="#7f1d1d" stroke-width="3"/>
+            <rect x="30" y="30" width="140" height="140" rx="4" fill="none" stroke="#f0eddf" stroke-width="2" stroke-dasharray="3 3"/>
+            <text x="100" y="92" text-anchor="middle" font-size="46" fill="#f0eddf" font-family="STSong, serif">群英</text>
+            <text x="100" y="142" text-anchor="middle" font-size="46" fill="#f0eddf" font-family="STSong, serif">列传</text>
+          </svg></span>
+          <span class="art-stamp">英雄竞逐<br>史卷留名</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="runner-hub-view">
+      <div class="page-head"><div><div class="eyebrow">RUNNER / 跑酷</div><h2>跑酷大厅</h2></div><button class="button back-button" data-home aria-label="返回主界面" title="返回主界面">←</button></div>
+      <p class="scenario-intro">无尽跑酷：躲避障碍、收集金币、刷新纪录，冲击全服排行榜。</p>
+      <div class="hub-grid">
+        <div class="hub-panel">
+          <h3>开始奔跑</h3>
+          <p class="hub-note">选择难度后进入跑酷。</p>
+          <div class="difficulty-row">
+            <span class="difficulty-label">难度</span>
+            <button class="difficulty-btn active" id="diff-normal" type="button">普通</button>
+            <button class="difficulty-btn" id="diff-hard" type="button">困难</button>
+          </div>
+          <div class="mode-panel-actions">
+            <button class="button primary" id="start-button">▶ 开始游戏</button>
+          </div>
+        </div>
+        <div class="hub-panel">
+          <h3>道具商城</h3>
+          <p class="hub-note">用金币解锁飞行器与双倍金币。</p>
+          <div class="stat-row"><span>随身金币</span><strong id="hub-coins">0</strong></div>
+          <div class="stat-row"><span>个人纪录</span><strong id="hub-best">0 m</strong></div>
+          <div class="mode-panel-actions">
+            <button class="button" id="shop-button">◇ 进入商城</button>
+            <button class="button" id="leaderboard-button">▤ 排行榜</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="challenge-view">
+      <div class="page-head"><div><div class="eyebrow">CHAPTER / 大副本</div><h2>挑战模式</h2></div><div style="display:flex;align-items:center;gap:14px"><span class="shop-wallet">◈ <span id="battle-coins">0</span></span><div style="display:flex;align-items:center;gap:10px"><button class="button back-button" id="chapter-back" aria-label="返回章节列表" title="返回章节列表" hidden>↩ 章节</button><button class="button back-button" data-home aria-label="返回主界面" title="返回主界面">←</button></div></div></div>
+      <p class="scenario-intro" id="scenario-intro">选择大副本主题，进入章节挑战。每个章节内含多个关卡，逐关解锁。</p>
+      <div class="scenario-list" id="scenario-list"></div>
+    </section>
+
+    <section class="view battle-view" id="battle-view">
+      <div class="battle-hud">
+        <div class="battle-title">
+          <span class="eyebrow" id="battle-scenario">武圣之威</span>
+          <strong id="battle-stage">第一阶段 · 清剿小怪</strong>
+        </div>
+        <div class="battle-hud-actions">
+          <button class="button back-button" id="sound-toggle" aria-label="音效开关" title="音效开关">♪ 音效开</button>
+          <button class="button back-button" id="battle-quit" aria-label="退出挑战" title="退出挑战">✕ 退出</button>
+        </div>
+      </div>
+      <div class="battle-canvas-wrap">
+        <canvas id="battle-canvas" width="960" height="440" aria-label="副本对战场景"></canvas>
+        <div class="battle-dialogue" id="battle-dialogue" hidden>
+          <span class="dialogue-who" id="dialogue-who">关羽</span>
+          <span class="dialogue-line" id="dialogue-line">台词</span>
+        </div>
+        <div class="battle-overlay" id="battle-overlay">
+          <div class="result-box">
+            <div class="eyebrow" id="battle-result-tag">VICTORY</div>
+            <h2 id="battle-result-title">武圣显威！</h2>
+            <div class="result-score" id="battle-result-detail">击败华雄</div>
+            <div class="result-best" id="battle-result-stats"></div>
+            <div class="result-actions">
+              <button class="button primary" id="battle-next" hidden>➤ 进入下一副本</button>
+              <button class="button primary" id="battle-retry">↻ 再来一局</button>
+              <button class="button" id="battle-home">⌂ 回到主界面</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="battle-panels">
+        <div class="battle-status">
+          <div class="fighter-stat">
+            <div class="fighter-name"><span id="battle-hero-name">关羽</span> <span class="lv-badge" id="battle-level">Lv.1</span></div>
+            <div class="hp-bar"><div class="hp-fill" id="battle-player-hp" style="width:100%"></div><span class="hp-text" id="battle-player-hp-text">4000 / 4000</span></div>
+          </div>
+          <div class="fighter-stat boss-stat">
+            <div class="fighter-name" id="battle-boss-name">华雄</div>
+            <div class="hp-bar boss"><div class="hp-fill" id="battle-boss-hp" style="width:100%"></div><span class="hp-text" id="battle-boss-hp-text">10000 / 10000</span></div>
+          </div>
+        </div>
+        <div class="battle-info">
+          <div class="info-cell"><small>击杀</small><strong id="battle-kills">0 / 50</strong></div>
+          <div class="info-cell"><small>攻击力</small><strong id="battle-atk">10</strong></div>
+          <div class="info-cell"><small>暴击率</small><strong id="battle-crit">10%</strong></div>
+          <div class="info-cell"><small>暴击伤害</small><strong id="battle-critdmg">50</strong></div>
+        </div>
+        <div class="battle-controls">
+          <div class="key-hint"><span><kbd>A</kbd>/<kbd>←</kbd> 左移</span><span><kbd>D</kbd>/<kbd>→</kbd> 右移</span><span><kbd>W</kbd>/<kbd>↑</kbd> 跳跃</span><span><kbd>J</kbd>/<kbd>Space</kbd> 挥刀</span></div>
+          <div class="skill-bar" id="skill-bar"></div>
+          <div class="touch-controls">
+            <button id="touch-left" aria-label="左移"><span class="tc-icon">◀</span><span class="tc-label">左移</span></button>
+            <button id="touch-jump-battle" aria-label="跳跃"><span class="tc-icon">⬆</span><span class="tc-label">跳跃</span></button>
+            <button id="touch-attack" aria-label="挥刀" class="tc-accent"><span class="tc-icon">⚔</span><span class="tc-label">挥刀</span></button>
+            <button id="touch-right" aria-label="右移"><span class="tc-icon">▶</span><span class="tc-label">右移</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="leaderboard-view">
+      <div class="page-head"><div><div class="eyebrow">GLOBAL RANKING</div><h2>跑者榜</h2></div><div style="display:flex;align-items:center;gap:10px"><button class="button back-button" id="clear-board" title="清空本地排行榜纪录">清空榜单</button><button class="button back-button" data-runner-hub aria-label="返回跑酷大厅" title="返回跑酷大厅">←</button></div></div>
+      <div class="table-head"><span>名次</span><span>跑者</span><span class="leader-score">最佳距离</span></div>
+      <div id="leaderboard-list"></div>
+    </section>
+
+    <section class="view" id="shop-view">
+      <div class="page-head"><div><div class="eyebrow">FIELD EQUIPMENT</div><h2>道具商城</h2></div><div style="display:flex;align-items:center;gap:14px"><span class="shop-wallet">◈ <span id="shop-coins">0</span></span><button class="button back-button" data-runner-hub aria-label="返回跑酷大厅" title="返回跑酷大厅">←</button></div></div>
+      <div class="shop-list" id="shop-list"></div>
+      <p class="shop-footnote">道具按键：飞行器 <kbd>F</kbd> &nbsp; 双倍金币 <kbd>G</kbd><br>冷却时间从使用时开始计算；升级费用每次递增 50 金币。</p>
+    </section>
+
+    <section class="view game-view" id="game-view">
+      <div class="game-hud">
+        <div class="hud-cell"><small>距离 / SCORE</small><strong id="hud-score">0 <span>m</span></strong></div>
+        <div class="hud-cell"><small>速度 / SPEED</small><strong id="hud-speed">30 <span>m/s</span></strong></div>
+        <div class="hud-cell"><small>本局金币 / RUN COINS</small><strong id="hud-coins">0</strong></div>
+        <div class="hud-cell"><small>随身金币 / WALLET</small><strong id="hud-wallet">0</strong></div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="game-canvas" width="960" height="440" aria-label="经典跑酷游戏场景"></canvas>
+        <div class="game-message" id="game-message"><div class="result-box"><div class="eyebrow">RUN COMPLETE</div><h2>这一程，跑得漂亮。</h2><div class="result-score" id="result-score">0 m</div><div class="result-best" id="result-best">历史最高：0 m</div><div class="result-actions"><button class="button primary" id="continue-button">↻ 继续游戏</button><button class="button" id="result-home-button">⌂ 回到主界面</button></div></div></div>
+      </div>
+      <div class="controls"><div class="key-hint"><span><kbd>Space</kbd>/<kbd>↑</kbd> 跳跃</span><span><kbd>↓</kbd> 下蹲</span><span><kbd>F</kbd> 飞行</span><span><kbd>G</kbd> 双倍金币</span></div><div class="touch-controls"><button id="touch-jump" aria-label="跳跃"><span class="tc-icon">⬆</span><span class="tc-label">跳跃</span></button><button id="touch-duck" aria-label="下蹲"><span class="tc-icon">⬇</span><span class="tc-label">下蹲</span></button><button id="touch-flight" aria-label="飞行"><span class="tc-icon">✦</span><span class="tc-label">飞行</span></button><button id="touch-double" aria-label="双倍金币" class="tc-accent"><span class="tc-icon">×2</span><span class="tc-label">双倍金币</span></button></div></div>
+    </section>
+    <footer class="footer">群英列传 · 跑酷与名著副本对战 &nbsp;·&nbsp; 进度保存在当前浏览器</footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/runner.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/main.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,2584 @@
+function drawBattle() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        battleContext.clearRect(0, 0, w, h);
+        drawSceneBackground();
+
+        const p = battle.player;
+        // 攻击范围圈（反映真实挥刀命中范围：身体 + 刀延伸）
+        const attackReachRadius = PLAYER_BODY_HALF + PLAYER_ATTACK_REACH;
+        battleContext.strokeStyle = "rgba(215,243,106,.22)"; battleContext.lineWidth = 1;
+        battleContext.setLineDash([6, 6]);
+        battleContext.beginPath(); battleContext.arc(p.x, p.y - 40, attackReachRadius, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.setLineDash([]);
+
+        // 小怪
+        for (const m of battle.mobs) if (m.active && m.hp > 0) drawMob(m);
+        // 骑兵（张郃狂暴召唤）
+        for (const c of battle.cavalry) drawCavalry(c);
+        // 震地波（吕布）：地面扩散的冲击波
+        for (const sw of battle.boss.shockwaves) drawShockwave(sw);
+        // 赤兔马（吕布）：冲锋的火红战马
+        for (const c of battle.boss.chitu) drawChitu(c);
+        // Boss
+        if (battle.stage === "boss" && battle.boss.hp > 0) drawBoss(battle.boss);
+        // 三英 AI 队友（关羽、张飞）
+        for (const a of battle.allies) if (a.hp > 0) drawAlly(a);
+        // 玩家（按剧本绘制英雄）
+        drawHero(p);
+        // 孙悟空分身（身外身技能召唤）
+        for (const c of (p.clones || [])) if (c.active) drawSunwukong(c);
+
+        // —— 受击框调试可视化（hitbox debug，默认隐藏）——
+        if (SHOW_HITBOXES) drawHitboxes();
+
+        // 粒子
+        for (const pt of battle.particles) {
+          if (pt.kind === "spark") { battleContext.globalAlpha = Math.max(0, pt.life / .4); battleContext.fillStyle = pt.color; battleContext.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
+          else if (pt.kind === "slash") { battleContext.globalAlpha = Math.max(0, pt.life / .16); battleContext.strokeStyle = pt.crit ? "#ff7862" : "#fff0aa"; battleContext.lineWidth = 3; battleContext.beginPath(); battleContext.moveTo(pt.x, pt.y); battleContext.lineTo(pt.targetX, pt.y - 20); battleContext.stroke(); }
+          else if (pt.kind === "flame") { battleContext.globalAlpha = Math.max(0, pt.life / .6); battleContext.fillStyle = pt.color; battleContext.beginPath(); battleContext.arc(pt.x, pt.y, 4 + (0.6 - pt.life) * 6, 0, Math.PI * 2); battleContext.fill(); }
+          else if (pt.kind === "ring") { battleContext.globalAlpha = Math.max(0, pt.life / .45); battleContext.strokeStyle = pt.color; battleContext.lineWidth = 4; battleContext.beginPath(); battleContext.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); battleContext.stroke(); }
+          else if (pt.kind === "beam") { battleContext.globalAlpha = Math.max(0, pt.life / .35); const g = battleContext.createLinearGradient(pt.x, pt.y, pt.x, pt.y + pt.h); g.addColorStop(0, pt.color); g.addColorStop(1, "rgba(255,255,255,0)"); battleContext.fillStyle = g; battleContext.fillRect(pt.x - pt.w / 2, pt.y, pt.w, pt.h); }
+          else if (pt.kind === "glow") { battleContext.globalAlpha = Math.max(0, pt.life / .8); battleContext.fillStyle = pt.color; battleContext.beginPath(); battleContext.arc(pt.x, pt.y, pt.r * (1 - pt.life / .8) + 6, 0, Math.PI * 2); battleContext.fill(); }
+        }
+        battleContext.globalAlpha = 1;
+
+        // 飘字
+        for (const f of battle.floaters) {
+          battleContext.globalAlpha = Math.max(0, f.life / .9);
+          battleContext.fillStyle = f.levelUp ? "#d7f36a" : f.crit ? "#ff7862" : "#fff0aa";
+          battleContext.font = f.levelUp ? "700 18px 'DM Mono', monospace" : "700 15px 'DM Mono', monospace";
+          battleContext.textAlign = "center";
+          battleContext.fillText(f.text, f.x, f.y);
+        }
+        battleContext.textAlign = "left";
+        battleContext.globalAlpha = 1;
+      }
+
+      // ============================================================
+      //  场景背景统一入口：按 scenarioId 分发到各专属背景
+      // ============================================================
+      function drawSceneBackground() {
+        const id = battle.scenarioId;
+        switch (id) {
+          case "hulaoguan":   drawBgHulaoguan(); break;   // 1-3 虎牢关
+          case "changban":    drawBgChangban(); break;    // 1-2 长坂坡
+          case "chibi":       drawBgChibi(); break;       // 1-4 赤壁鏖战
+          case "danao":       drawBgTiangong(); break;    // 2-1 大闹天宫
+          case "baigujing":   drawBgBaigujing(); break;   // 2-2 三打白骨精
+          case "huoyanshan":  drawBgHuoyanshan(); break;  // 2-3 火焰山
+          case "shituoling":  drawBgShituoling(); break;  // 2-4 狮驼岭
+          default:            drawBgSishui(); break;      // 1-1 汜水关（默认）
+        }
+      }
+
+      // —— 1-1 汜水关 · 黄昏战场（关羽温酒斩华雄）——
+      function drawBgSishui() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#e8a86a"); sky.addColorStop(.5, "#edc994"); sky.addColorStop(1, "#d9a269");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        battleContext.fillStyle = "rgba(255,176,110,.75)";
+        battleContext.beginPath(); battleContext.arc(700, 105, 46, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(255,210,140,.4)";
+        battleContext.beginPath(); battleContext.arc(700, 105, 62, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#a97e58";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(120, 235); battleContext.lineTo(290, BATTLE_GROUND); battleContext.lineTo(455, 248); battleContext.lineTo(640, BATTLE_GROUND); battleContext.lineTo(815, 238); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        battleContext.fillStyle = "#8a6746";
+        battleContext.beginPath(); battleContext.moveTo(0, 292); battleContext.lineTo(180, 268); battleContext.lineTo(360, 296); battleContext.lineTo(560, 270); battleContext.lineTo(760, 292); battleContext.lineTo(960, 274); battleContext.lineTo(960, BATTLE_GROUND); battleContext.lineTo(0, BATTLE_GROUND); battleContext.fill();
+        drawGateTower(720, BATTLE_GROUND);
+        battleContext.fillStyle = "#6b4f35"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#59422b"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        battleContext.strokeStyle = "rgba(24,37,30,.25)"; battleContext.lineWidth = 1;
+        for (let i = 0; i < 12; i++) {
+          const gx = (i * 173) % w;
+          battleContext.beginPath(); battleContext.moveTo(gx, BATTLE_GROUND + 14); battleContext.lineTo(gx + 26, BATTLE_GROUND + 30); battleContext.stroke();
+        }
+        battleContext.fillStyle = "rgba(24,37,30,.4)";
+        for (let i = 0; i < 10; i++) {
+          const ax = (i * 211 + 40) % w, ay = BATTLE_GROUND + 18 + (i % 4) * 8;
+          battleContext.save(); battleContext.translate(ax, ay); battleContext.rotate(i * 1.3);
+          battleContext.fillRect(-8, -1, 16, 2); battleContext.fillRect(-8, -1, 3, 4); battleContext.restore();
+        }
+      }
+
+      // —— 1-2 长坂坡 · 冷色平原黄昏（赵云七进七出）——
+      function drawBgChangban() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#8fb0c4"); sky.addColorStop(.5, "#c4cfd8"); sky.addColorStop(1, "#d9b894");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        battleContext.fillStyle = "rgba(240,235,220,.7)";
+        battleContext.beginPath(); battleContext.arc(680, 100, 44, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(230,220,200,.35)";
+        battleContext.beginPath(); battleContext.arc(680, 100, 60, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#7a8a78";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(150, 232); battleContext.lineTo(320, BATTLE_GROUND); battleContext.lineTo(500, 244); battleContext.lineTo(680, BATTLE_GROUND); battleContext.lineTo(850, 236); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        battleContext.fillStyle = "#5f6f5e";
+        battleContext.beginPath(); battleContext.moveTo(0, 294); battleContext.lineTo(200, 266); battleContext.lineTo(420, 296); battleContext.lineTo(640, 268); battleContext.lineTo(960, 288); battleContext.lineTo(960, BATTLE_GROUND); battleContext.lineTo(0, BATTLE_GROUND); battleContext.fill();
+        drawDangyangBridge(150, BATTLE_GROUND);
+        battleContext.fillStyle = "#6f6754"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#59523f"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        battleContext.strokeStyle = "rgba(30,40,35,.25)"; battleContext.lineWidth = 1;
+        for (let i = 0; i < 12; i++) {
+          const gx = (i * 173) % w;
+          battleContext.beginPath(); battleContext.moveTo(gx, BATTLE_GROUND + 14); battleContext.lineTo(gx + 24, BATTLE_GROUND + 30); battleContext.stroke();
+        }
+        battleContext.fillStyle = "rgba(70,90,60,.5)";
+        for (let i = 0; i < 8; i++) {
+          const gx = (i * 137 + 60) % w, gy = BATTLE_GROUND + 10 + (i % 3) * 10;
+          battleContext.fillRect(gx, gy - 8, 2, 8); battleContext.fillRect(gx + 3, gy - 6, 2, 6);
+        }
+      }
+
+      // —— 1-3 虎牢关 · 血色黄昏战场（三英战吕布）——
+      function drawBgHulaoguan() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#c86a4a"); sky.addColorStop(.5, "#d98a5a"); sky.addColorStop(1, "#b05a3a");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        battleContext.fillStyle = "rgba(255,140,90,.8)";
+        battleContext.beginPath(); battleContext.arc(640, 100, 50, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(255,180,120,.4)";
+        battleContext.beginPath(); battleContext.arc(640, 100, 68, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#8a5a44";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(140, 220); battleContext.lineTo(310, BATTLE_GROUND); battleContext.lineTo(470, 232); battleContext.lineTo(660, BATTLE_GROUND); battleContext.lineTo(830, 226); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        battleContext.fillStyle = "#6a4634";
+        battleContext.beginPath(); battleContext.moveTo(0, 296); battleContext.lineTo(190, 260); battleContext.lineTo(400, 298); battleContext.lineTo(620, 262); battleContext.lineTo(960, 290); battleContext.lineTo(960, BATTLE_GROUND); battleContext.lineTo(0, BATTLE_GROUND); battleContext.fill();
+        drawGateTower(760, BATTLE_GROUND);
+        battleContext.fillStyle = "#6a4430"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#543420"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        battleContext.strokeStyle = "rgba(40,20,10,.3)"; battleContext.lineWidth = 1;
+        for (let i = 0; i < 12; i++) {
+          const gx = (i * 173) % w;
+          battleContext.beginPath(); battleContext.moveTo(gx, BATTLE_GROUND + 14); battleContext.lineTo(gx + 26, BATTLE_GROUND + 30); battleContext.stroke();
+        }
+        battleContext.fillStyle = "rgba(255,140,60,.5)";
+        for (let i = 0; i < 6; i++) {
+          const fx2 = (i * 257 + 80) % w, fy = BATTLE_GROUND + 20 + (i % 3) * 10;
+          battleContext.beginPath(); battleContext.arc(fx2, fy, 2, 0, Math.PI * 2); battleContext.fill();
+        }
+      }
+
+      // —— 1-4 赤壁鏖战 · 长江水寨 + 火攻连环船（周瑜 vs 曹操）——
+      function drawBgChibi() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 江天夜色（暖橙，火光冲天）
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#2a2230"); sky.addColorStop(.45, "#6b3a2a"); sky.addColorStop(.8, "#c86a3a"); sky.addColorStop(1, "#e09050");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 江心明月（被火光映红的月亮）
+        battleContext.fillStyle = "rgba(255,200,140,.55)";
+        battleContext.beginPath(); battleContext.arc(760, 90, 34, 0, Math.PI * 2); battleContext.fill();
+        // 远处山影（江北岸）
+        battleContext.fillStyle = "#4a3240";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(140, 250); battleContext.lineTo(300, BATTLE_GROUND); battleContext.lineTo(460, 246); battleContext.lineTo(620, BATTLE_GROUND); battleContext.lineTo(800, 252); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        // —— 连环战船（铁索相连，右侧，起火）——
+        drawWarship(620, BATTLE_GROUND - 20);
+        drawWarship(820, BATTLE_GROUND - 20);
+        // —— 江面（战船下方，波光粼粼，火光倒映）——
+        const river = battleContext.createLinearGradient(0, BATTLE_GROUND, 0, h);
+        river.addColorStop(0, "#8a4a30"); river.addColorStop(.5, "#5a3628"); river.addColorStop(1, "#3a2620");
+        battleContext.fillStyle = river; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        // 江面波纹 + 火光倒影
+        battleContext.strokeStyle = "rgba(255,170,90,.4)"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 14; i++) {
+          const wx2 = (i * 151) % w, wy = BATTLE_GROUND + 14 + (i % 4) * 16;
+          battleContext.beginPath(); battleContext.moveTo(wx2, wy); battleContext.quadraticCurveTo(wx2 + 18, wy - 4, wx2 + 36, wy); battleContext.stroke();
+        }
+        // 岸线
+        battleContext.fillStyle = "#6a4a30"; battleContext.fillRect(0, BATTLE_GROUND, w, 5);
+        // 火星飞散（战船燃烧的火星）
+        battleContext.fillStyle = "rgba(255,150,50,.8)";
+        for (let i = 0; i < 12; i++) {
+          const ex = (i * 173 + 30) % w, ey = 180 + (i * 53) % 120;
+          battleContext.beginPath(); battleContext.arc(ex, ey, 1.5 + (i % 3), 0, Math.PI * 2); battleContext.fill();
+        }
+      }
+
+      // —— 2-1 大闹天宫 · 天宫云海（孙悟空 vs 哪吒）——
+      function drawBgTiangong() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 天宫：金云 + 琉璃蓝紫天
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#3a4a7a"); sky.addColorStop(.5, "#7a6ab0"); sky.addColorStop(1, "#e8b890");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 祥云（金边云朵，漂浮）
+        battleContext.fillStyle = "rgba(255,240,210,.85)";
+        for (let i = 0; i < 8; i++) {
+          const cx = (i * 167 + 40) % w, cy = 60 + (i % 4) * 46;
+          battleContext.beginPath(); battleContext.arc(cx, cy, 26, 0, Math.PI * 2); battleContext.fill();
+          battleContext.beginPath(); battleContext.arc(cx + 22, cy + 6, 20, 0, Math.PI * 2); battleContext.fill();
+          battleContext.beginPath(); battleContext.arc(cx - 20, cy + 8, 18, 0, Math.PI * 2); battleContext.fill();
+        }
+        // 南天门（白玉牌楼，左侧远景）
+        drawNantianmen(150, BATTLE_GROUND);
+        // 凌霄殿（金色琉璃屋顶，右侧远景）
+        drawLingxiaoDian(780, BATTLE_GROUND);
+        // 云海地面（软白云）
+        battleContext.fillStyle = "#e8e2d8"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#cfc8bc"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        battleContext.fillStyle = "rgba(255,250,240,.8)";
+        for (let i = 0; i < 10; i++) {
+          const cx = (i * 139 + 20) % w, cy = BATTLE_GROUND + 16 + (i % 3) * 14;
+          battleContext.beginPath(); battleContext.arc(cx, cy, 18, 0, Math.PI * 2); battleContext.fill();
+        }
+      }
+
+      // —— 2-2 三打白骨精 · 白虎岭阴森山野（孙悟空 vs 白骨精）——
+      function drawBgBaigujing() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 阴森山岭：暗紫夜色 + 惨白月光
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#1e1830"); sky.addColorStop(.55, "#3a2a4a"); sky.addColorStop(1, "#5a4658");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 惨白月亮（带月晕）
+        battleContext.fillStyle = "rgba(230,230,240,.75)";
+        battleContext.beginPath(); battleContext.arc(680, 92, 40, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(200,210,230,.2)";
+        battleContext.beginPath(); battleContext.arc(680, 92, 62, 0, Math.PI * 2); battleContext.fill();
+        // 嶙峋白骨岭（灰白山石）
+        battleContext.fillStyle = "#3a3444";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(130, 210); battleContext.lineTo(240, 250); battleContext.lineTo(340, 190); battleContext.lineTo(470, 250); battleContext.lineTo(610, 210); battleContext.lineTo(760, 250); battleContext.lineTo(880, 220); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        // 嶙峋怪石高光
+        battleContext.fillStyle = "#5a5266";
+        battleContext.beginPath(); battleContext.moveTo(130, 210); battleContext.lineTo(240, 250); battleContext.lineTo(180, 250); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(340, 190); battleContext.lineTo(470, 250); battleContext.lineTo(400, 250); battleContext.closePath(); battleContext.fill();
+        // 枯树（阴森枯枝）
+        drawDeadTree(820, BATTLE_GROUND);
+        drawDeadTree(100, BATTLE_GROUND);
+        // 地面（阴冷土）
+        battleContext.fillStyle = "#3a3640"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#2c2830"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        // 森森鬼火（漂浮）
+        battleContext.fillStyle = "rgba(160,220,160,.6)";
+        for (let i = 0; i < 7; i++) {
+          const gx = (i * 197 + 60) % w, gy = BATTLE_GROUND + 30 + (i % 3) * 16;
+          battleContext.beginPath(); battleContext.arc(gx, gy, 3, 0, Math.PI * 2); battleContext.fill();
+          battleContext.fillStyle = "rgba(160,220,160,.25)";
+          battleContext.beginPath(); battleContext.arc(gx, gy, 7, 0, Math.PI * 2); battleContext.fill();
+          battleContext.fillStyle = "rgba(160,220,160,.6)";
+        }
+      }
+
+      // —— 2-3 火焰山 · 烈焰戈壁（孙悟空 vs 牛魔王）——
+      function drawBgHuoyanshan() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 烈焰灼天：橙红火云
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#3a1a14"); sky.addColorStop(.5, "#a83a1e"); sky.addColorStop(1, "#e8722a");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 火红的太阳（或熔岩之眼）
+        battleContext.fillStyle = "rgba(255,120,40,.9)";
+        battleContext.beginPath(); battleContext.arc(680, 90, 48, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(255,170,80,.45)";
+        battleContext.beginPath(); battleContext.arc(680, 90, 66, 0, Math.PI * 2); battleContext.fill();
+        // 火焰山（锯齿状山体，顶部喷火）
+        battleContext.fillStyle = "#5a2a18";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(150, 200); battleContext.lineTo(260, 150); battleContext.lineTo(360, 210); battleContext.lineTo(500, 160); battleContext.lineTo(620, 220); battleContext.lineTo(760, 170); battleContext.lineTo(880, 230); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        // 山顶火焰
+        battleContext.fillStyle = "rgba(255,150,40,.85)";
+        battleContext.beginPath(); battleContext.moveTo(230, 150); battleContext.lineTo(260, 96); battleContext.lineTo(290, 150); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(470, 160); battleContext.lineTo(500, 102); battleContext.lineTo(530, 160); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(730, 170); battleContext.lineTo(760, 110); battleContext.lineTo(790, 170); battleContext.closePath(); battleContext.fill();
+        // 熔岩裂纹（山体发光的裂缝）
+        battleContext.strokeStyle = "rgba(255,140,50,.7)"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const lx = 80 + i * 140;
+          battleContext.beginPath(); battleContext.moveTo(lx, 250); battleContext.lineTo(lx + 20, 280); battleContext.lineTo(lx + 8, 310); battleContext.stroke();
+        }
+        // 地面（焦黑戈壁 + 熔岩裂缝）
+        battleContext.fillStyle = "#4a2418"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#33160e"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        battleContext.strokeStyle = "rgba(255,120,40,.8)"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 8; i++) {
+          const lx = (i * 173 + 40) % w;
+          battleContext.beginPath(); battleContext.moveTo(lx, BATTLE_GROUND + 8); battleContext.lineTo(lx + 14, BATTLE_GROUND + 22); battleContext.lineTo(lx + 6, BATTLE_GROUND + 34); battleContext.stroke();
+        }
+        // 火星四溅
+        battleContext.fillStyle = "rgba(255,140,50,.8)";
+        for (let i = 0; i < 10; i++) {
+          const ex = (i * 131 + 25) % w, ey = BATTLE_GROUND + 40 + (i % 4) * 18;
+          battleContext.beginPath(); battleContext.arc(ex, ey, 2, 0, Math.PI * 2); battleContext.fill();
+        }
+      }
+
+      // —— 2-4 狮驼岭 · 妖雾狮驼洞（孙悟空 vs 大鹏金翅雕）——
+      function drawBgShituoling() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 妖雾弥漫：暗绿紫 + 阴森黄雾
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#1a2018"); sky.addColorStop(.5, "#3a4030"); sky.addColorStop(1, "#6a6a3a");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 妖雾（黄色毒雾层）
+        battleContext.fillStyle = "rgba(200,200,120,.18)";
+        for (let i = 0; i < 5; i++) {
+          const fx2 = (i * 203 + 30) % w, fy = 100 + (i % 3) * 60;
+          battleContext.beginPath(); battleContext.arc(fx2, fy, 70, 0, Math.PI * 2); battleContext.fill();
+        }
+        // 狮驼洞（右侧山壁洞窟）
+        drawShituoDong(830, BATTLE_GROUND);
+        // 嶙峋山壁（左/中）
+        battleContext.fillStyle = "#3a3a2c";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(140, 220); battleContext.lineTo(280, 250); battleContext.lineTo(420, 200); battleContext.lineTo(560, 250); battleContext.lineTo(660, 210); battleContext.lineTo(760, BATTLE_GROUND); battleContext.fill();
+        // 妖气冲天（洞窟上方绿色妖气柱）
+        battleContext.fillStyle = "rgba(140,200,120,.25)";
+        battleContext.beginPath(); battleContext.moveTo(780, 200); battleContext.lineTo(840, 60); battleContext.lineTo(900, 200); battleContext.closePath(); battleContext.fill();
+        // 地面（乱石地）
+        battleContext.fillStyle = "#4a4634"; battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#38331f"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        // 乱石
+        battleContext.fillStyle = "rgba(30,40,30,.5)";
+        for (let i = 0; i < 10; i++) {
+          const rx = (i * 149 + 30) % w, ry = BATTLE_GROUND + 14 + (i % 3) * 16;
+          battleContext.beginPath(); battleContext.arc(rx, ry, 4 + (i % 3) * 2, 0, Math.PI * 2); battleContext.fill();
+        }
+      }
+
+      // 辅助：赤壁战船（连环船，起火）
+      function drawWarship(sx, sy) {
+        battleContext.save();
+        battleContext.fillStyle = "#4a3020";
+        battleContext.beginPath(); battleContext.roundRect(sx - 70, sy - 26, 140, 30, 6); battleContext.fill();
+        battleContext.strokeStyle = "#2a1a10"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 船舱（起火）
+        battleContext.fillStyle = "#6b4a2a";
+        battleContext.fillRect(sx - 40, sy - 52, 80, 26);
+        battleContext.fillStyle = "rgba(255,150,50,.9)";
+        battleContext.beginPath(); battleContext.moveTo(sx - 36, sy - 52); battleContext.lineTo(sx - 18, sy - 78); battleContext.lineTo(sx, sy - 52); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(sx + 6, sy - 52); battleContext.lineTo(sx + 26, sy - 84); battleContext.lineTo(sx + 46, sy - 52); battleContext.closePath(); battleContext.fill();
+        // 桅杆
+        battleContext.strokeStyle = "#2a1a10"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(sx, sy - 26); battleContext.lineTo(sx, sy - 84); battleContext.stroke();
+        // 铁索相连（连环船意象）
+        battleContext.strokeStyle = "#8a7a5a"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(sx - 70, sy - 6); battleContext.lineTo(sx - 110, sy - 6); battleContext.stroke();
+        battleContext.restore();
+      }
+
+      // 辅助：南天门（白玉牌楼）
+      function drawNantianmen(gx, ground) {
+        battleContext.save();
+        // 白玉柱
+        battleContext.fillStyle = "#e8e4dc";
+        battleContext.fillRect(gx - 30, ground - 120, 14, 120);
+        battleContext.fillRect(gx + 16, ground - 120, 14, 120);
+        battleContext.strokeStyle = "#b8b2a6"; battleContext.lineWidth = 1; battleContext.strokeRect(gx - 30, ground - 120, 14, 120); battleContext.strokeRect(gx + 16, ground - 120, 14, 120);
+        // 牌楼横梁
+        battleContext.fillStyle = "#d8cfa8";
+        battleContext.fillRect(gx - 40, ground - 136, 80, 16);
+        battleContext.strokeStyle = "#a89a6a"; battleContext.strokeRect(gx - 40, ground - 136, 80, 16);
+        // 金顶
+        battleContext.fillStyle = "#e0b840";
+        battleContext.beginPath(); battleContext.moveTo(gx - 46, ground - 136); battleContext.lineTo(gx, ground - 164); battleContext.lineTo(gx + 46, ground - 136); battleContext.closePath(); battleContext.fill();
+        // 牌匾「南天门」
+        battleContext.fillStyle = "#8a2a20";
+        battleContext.fillRect(gx - 24, ground - 132, 48, 12);
+        battleContext.fillStyle = "#f0e0b0"; battleContext.font = "bold 9px serif"; battleContext.textAlign = "center";
+        battleContext.fillText("南天门", gx, ground - 122);
+        battleContext.textAlign = "left";
+        battleContext.restore();
+      }
+
+      // 辅助：凌霄殿（金色琉璃大殿）
+      function drawLingxiaoDian(gx, ground) {
+        battleContext.save();
+        // 殿身
+        battleContext.fillStyle = "#c8a86a";
+        battleContext.fillRect(gx - 70, ground - 100, 140, 100);
+        battleContext.strokeStyle = "#8a6a3a"; battleContext.lineWidth = 2; battleContext.strokeRect(gx - 70, ground - 100, 140, 100);
+        // 殿柱
+        battleContext.fillStyle = "#a02820";
+        battleContext.fillRect(gx - 58, ground - 90, 8, 90);
+        battleContext.fillRect(gx + 50, ground - 90, 8, 90);
+        // 金色琉璃顶（多层飞檐）
+        battleContext.fillStyle = "#e0b840";
+        battleContext.beginPath(); battleContext.moveTo(gx - 84, ground - 100); battleContext.lineTo(gx, ground - 140); battleContext.lineTo(gx + 84, ground - 100); battleContext.closePath(); battleContext.fill();
+        battleContext.fillStyle = "#f0d060";
+        battleContext.beginPath(); battleContext.moveTo(gx - 60, ground - 100); battleContext.lineTo(gx, ground - 124); battleContext.lineTo(gx + 60, ground - 100); battleContext.closePath(); battleContext.fill();
+        // 殿顶宝珠
+        battleContext.fillStyle = "#f0d060";
+        battleContext.beginPath(); battleContext.arc(gx, ground - 146, 6, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+      }
+
+      // 辅助：枯树（白骨岭阴森枯枝）
+      function drawDeadTree(tx, ground) {
+        battleContext.save();
+        battleContext.strokeStyle = "#241c20"; battleContext.lineWidth = 4; battleContext.lineCap = "round";
+        battleContext.beginPath(); battleContext.moveTo(tx, ground); battleContext.lineTo(tx, ground - 70); battleContext.stroke();
+        battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(tx, ground - 50); battleContext.lineTo(tx - 22, ground - 78); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(tx, ground - 42); battleContext.lineTo(tx + 20, ground - 70); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(tx, ground - 60); battleContext.lineTo(tx - 14, ground - 90); battleContext.stroke();
+        battleContext.restore();
+      }
+
+      // 辅助：狮驼洞（山壁洞窟）
+      function drawShituoDong(gx, ground) {
+        battleContext.save();
+        // 山壁
+        battleContext.fillStyle = "#3a3a2c";
+        battleContext.beginPath(); battleContext.moveTo(gx - 120, ground); battleContext.lineTo(gx - 40, ground - 160); battleContext.lineTo(gx + 60, ground - 170); battleContext.lineTo(gx + 120, ground); battleContext.closePath(); battleContext.fill();
+        // 洞窟口（黑洞，妖气）
+        battleContext.fillStyle = "#120e10";
+        battleContext.beginPath(); battleContext.moveTo(gx - 46, ground); battleContext.lineTo(gx - 30, ground - 90); battleContext.arc(gx, ground - 90, 30, Math.PI, 0); battleContext.lineTo(gx + 30, ground); battleContext.closePath(); battleContext.fill();
+        // 洞口獠牙（石笋）
+        battleContext.fillStyle = "#4a4a3a";
+        battleContext.beginPath(); battleContext.moveTo(gx - 30, ground - 80); battleContext.lineTo(gx - 24, ground - 60); battleContext.lineTo(gx - 16, ground - 82); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(gx + 16, ground - 82); battleContext.lineTo(gx + 24, ground - 60); battleContext.lineTo(gx + 30, ground - 80); battleContext.closePath(); battleContext.fill();
+        // 洞内幽光（绿色妖眼）
+        battleContext.fillStyle = "rgba(160,220,120,.8)";
+        battleContext.beginPath(); battleContext.arc(gx - 14, ground - 70, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(gx + 14, ground - 70, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+      }
+
+      // 绘制汜水关城楼（关隘背景）
+      function drawGateTower(gx, ground) {
+        battleContext.save();
+        // 城墙（土黄色夯土墙）
+        battleContext.fillStyle = "#b8925c";
+        battleContext.fillRect(gx - 90, ground - 150, 180, 150);
+        battleContext.strokeStyle = "#7a5c38"; battleContext.lineWidth = 2;
+        battleContext.strokeRect(gx - 90, ground - 150, 180, 150);
+        // 城砖纹理
+        battleContext.strokeStyle = "rgba(122,92,56,.6)"; battleContext.lineWidth = 1;
+        for (let r = 0; r < 4; r++) { battleContext.beginPath(); battleContext.moveTo(gx - 90, ground - 120 + r * 30); battleContext.lineTo(gx + 90, ground - 120 + r * 30); battleContext.stroke(); }
+        for (let c = 0; c < 5; c++) { battleContext.beginPath(); battleContext.moveTo(gx - 90 + c * 36, ground - 150); battleContext.lineTo(gx - 90 + c * 36, ground); battleContext.stroke(); }
+        // 城楼（木构敌楼）
+        battleContext.fillStyle = "#7a4a2e";
+        battleContext.fillRect(gx - 60, ground - 196, 120, 46);
+        battleContext.strokeStyle = "#4a2f1d"; battleContext.lineWidth = 2;
+        battleContext.strokeRect(gx - 60, ground - 196, 120, 46);
+        // 楼顶（庑殿顶）
+        battleContext.fillStyle = "#3f5a3a";
+        battleContext.beginPath(); battleContext.moveTo(gx - 72, ground - 196); battleContext.lineTo(gx, ground - 238); battleContext.lineTo(gx + 72, ground - 196); battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#2f4630"; battleContext.stroke();
+        // 城门洞
+        battleContext.fillStyle = "#3a2a1a";
+        battleContext.beginPath(); battleContext.moveTo(gx - 28, ground); battleContext.lineTo(gx - 28, ground - 60); battleContext.arc(gx, ground - 60, 28, Math.PI, 0); battleContext.lineTo(gx + 28, ground); battleContext.closePath(); battleContext.fill();
+        // 城楼上的旌旗
+        drawBanner(gx - 40, ground - 238, "#c0392b");
+        drawBanner(gx + 40, ground - 238, "#c0392b");
+        battleContext.restore();
+      }
+      function drawBanner(bx, by, color) {
+        battleContext.save();
+        battleContext.strokeStyle = "#4a2f1d"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(bx, by); battleContext.lineTo(bx, by - 34); battleContext.stroke();
+        battleContext.fillStyle = color;
+        battleContext.beginPath();
+        battleContext.moveTo(bx, by - 34);
+        battleContext.quadraticCurveTo(bx + 22, by - 30, bx + 34, by - 24);
+        battleContext.lineTo(bx, by - 20);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#8a2a20"; battleContext.lineWidth = 1;
+        battleContext.beginPath(); battleContext.moveTo(bx, by - 34); battleContext.quadraticCurveTo(bx + 22, by - 30, bx + 34, by - 24); battleContext.stroke();
+        battleContext.restore();
+      }
+
+      // 绘制当阳桥（长坂坡远景木桥）
+      function drawDangyangBridge(bx, ground) {
+        battleContext.save();
+        // 桥面（木桥，横跨）
+        battleContext.fillStyle = "#6b5236";
+        battleContext.beginPath(); battleContext.roundRect(bx - 70, ground - 46, 140, 14, 3); battleContext.fill();
+        battleContext.strokeStyle = "#3f2f1a"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 桥板缝隙
+        battleContext.strokeStyle = "rgba(24,20,14,.4)"; battleContext.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          const sx = bx - 58 + i * 28;
+          battleContext.beginPath(); battleContext.moveTo(sx, ground - 46); battleContext.lineTo(sx, ground - 32); battleContext.stroke();
+        }
+        // 桥栏
+        battleContext.strokeStyle = "#6b5236"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(bx - 66, ground - 46); battleContext.lineTo(bx - 66, ground - 60); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(bx + 66, ground - 46); battleContext.lineTo(bx + 66, ground - 60); battleContext.stroke();
+        battleContext.strokeStyle = "#6b5236"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(bx - 66, ground - 58); battleContext.lineTo(bx + 66, ground - 58); battleContext.stroke();
+        // 桥墩
+        battleContext.fillStyle = "#4a3a28";
+        battleContext.fillRect(bx - 70, ground - 14, 10, 14);
+        battleContext.fillRect(bx + 60, ground - 14, 10, 14);
+        // 桥头旗
+        battleContext.strokeStyle = "#3f2f1a"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(bx + 66, ground - 60); battleContext.lineTo(bx + 66, ground - 82); battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath();
+        battleContext.moveTo(bx + 66, ground - 82);
+        battleContext.quadraticCurveTo(bx + 82, ground - 78, bx + 90, ground - 72);
+        battleContext.lineTo(bx + 66, ground - 70);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.restore();
+      }
+
+      // ============================================================
+      //  写实立绘可动骨架（所有角色复用）
+      //  提供：人体比例锚点、攻击三段动画曲线、关节肢体绘制
+      // ============================================================
+
+      // 攻击三段曲线：0→1→0，由 attacking 计时驱动（t 为 0..1 的衰减进度）
+      // 返回 {windup, strike, follow} 三个权重，供躯干前倾/手臂挥动/弓步使用
+      function attackPhases(p) {
+        if (!p || !(p.attacking > 0)) return { windup: 0, strike: 0, follow: 0, t: 0 };
+        const t = p.attacking;                 // 剩余时间
+        const dur = p.attackDur || 0.18;       // 总时长（玩家挥刀）
+        const k = 1 - t / dur;                 // 0..1 进度
+        // 三段：起手(0~.3) 蓄力后仰 → 挥出(.3~.6) 前冲劈砍 → 收式(.6~1) 回位
+        const windup = Math.max(0, Math.sin(k / 0.3 * Math.PI));   // 起手蓄力
+        const strike = Math.max(0, Math.sin((k - 0.3) / 0.3 * Math.PI)); // 挥出
+        const follow = Math.max(0, Math.sin((k - 0.6) / 0.4 * Math.PI)); // 收式
+        return { windup, strike, follow, t: k };
+      }
+
+      // 画椭圆肢体（上臂/小臂/大腿/小腿），带轮廓，用于可动关节
+      function limb(cx, cy, len, ang, thick, fill, stroke) {
+        battleContext.save();
+        battleContext.translate(cx, cy);
+        battleContext.rotate(ang);
+        battleContext.fillStyle = fill;
+        battleContext.strokeStyle = stroke || "#18251e";
+        battleContext.lineWidth = 2;
+        battleContext.beginPath();
+        battleContext.ellipse(0, -len / 2, thick / 2, len / 2, 0, 0, Math.PI * 2);
+        battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+      }
+
+      // 画真实人脸（写实立绘：脸型 + 五官 + 表情），返回供后续叠加
+      // 参数：cx,cy 脸中心；faceW 脸宽；skin 肤色；mood 表情（'idle'|'angry'|'fierce'）
+      function face(cx, cy, faceW, skin, mood) {
+        const h = faceW * 1.28;
+        battleContext.save();
+        // 脸型（略长椭圆，下巴收窄）
+        battleContext.fillStyle = skin;
+        battleContext.beginPath();
+        battleContext.moveTo(cx - faceW / 2, cy - h * .1);
+        battleContext.quadraticCurveTo(cx - faceW / 2, cy + h * .55, cx, cy + h * .62);
+        battleContext.quadraticCurveTo(cx + faceW / 2, cy + h * .55, cx + faceW / 2, cy - h * .1);
+        battleContext.quadraticCurveTo(cx, cy - h * .5, cx - faceW / 2, cy - h * .1);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+        // 眉（怒目则上扬、专注则平）
+        const browY = cy - h * .12;
+        const browAng = mood === "angry" || mood === "fierce" ? -0.35 : 0.08;
+        battleContext.strokeStyle = "#2a1a10"; battleContext.lineWidth = 2.2;
+        battleContext.beginPath(); battleContext.moveTo(cx - faceW * .32, browY + browAng * 4); battleContext.quadraticCurveTo(cx - faceW * .12, browY - browAng * 6, cx - faceW * .02, browY); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(cx + faceW * .32, browY + browAng * 4); battleContext.quadraticCurveTo(cx + faceW * .12, browY - browAng * 6, cx + faceW * .02, browY); battleContext.stroke();
+        // 眼（怒目圆睁或专注微睁）
+        const eyeY = cy - h * .02;
+        const eyeH = mood === "angry" ? 3.2 : 2.2;
+        battleContext.fillStyle = "#fff";
+        battleContext.beginPath(); battleContext.ellipse(cx - faceW * .16, eyeY, 3.2, eyeH, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.ellipse(cx + faceW * .16, eyeY, 3.2, eyeH, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#1a1208";
+        battleContext.beginPath(); battleContext.arc(cx - faceW * .16, eyeY, 1.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(cx + faceW * .16, eyeY, 1.5, 0, Math.PI * 2); battleContext.fill();
+        // 鼻
+        battleContext.strokeStyle = "rgba(24,37,30,.55)"; battleContext.lineWidth = 1.4;
+        battleContext.beginPath(); battleContext.moveTo(cx, cy - h * .02); battleContext.lineTo(cx - 1.5, cy + h * .16); battleContext.lineTo(cx + 1, cy + h * .18); battleContext.stroke();
+        // 嘴（怒则抿紧/怒喝）
+        if (mood === "angry" || mood === "fierce") {
+          battleContext.fillStyle = "#7a2a1a";
+          battleContext.beginPath(); battleContext.ellipse(cx, cy + h * .34, 4, 3, 0, 0, Math.PI * 2); battleContext.fill();
+        } else {
+          battleContext.strokeStyle = "rgba(120,42,26,.7)"; battleContext.lineWidth = 1.5;
+          battleContext.beginPath(); battleContext.moveTo(cx - 3, cy + h * .32); battleContext.quadraticCurveTo(cx, cy + h * .36, cx + 3, cy + h * .32); battleContext.stroke();
+        }
+        battleContext.restore();
+      }
+
+      // 英雄绘制统一入口（按剧本分发）
+      function drawHero(p) {
+        const id = battle.scenarioId;
+        if (id === "changban") drawZhaoyun(p);
+        else if (id === "hulaoguan") drawLiubei(p);
+        else if (id === "chibi") drawZhouyu(p);
+        else if (id === "danao" || id === "huoyanshan" || id === "shituoling") drawSunwukong(p);
+        else if (id === "baigujing") drawSunwukong(p);
+        else drawGuanyu(p);
+      }
+
+      // 三英 AI 队友绘制（关羽 → drawGuanyu，张飞 → drawZhangfei）
+      function drawAlly(a) {
+        if (a.name === "张飞") drawZhangfei(a);
+        else drawGuanyu(a);
+      }
+
+      // 孙悟空：齐天大圣，金箍棒 + 虎皮裙 + 凤翅紫金冠（大闹天宫/火焰山/狮驼岭/三打白骨精）
+      function drawSunwukong(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 7) * 1.5;
+        const ph = attackPhases(p);
+        const moving = Math.abs(p.moveDir || 0) > 0;
+        // 猴性灵动：攻击时低伏前冲，棍子横扫/劈下
+        const lean = ph.strike * 0.3 * fx - ph.windup * 0.12 * fx;
+
+        // 脚下影子
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 22, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // 猴尾（卷曲，随动作甩动）
+        const tailWag = Math.sin(battle.elapsed * 6) * 3 + ph.strike * 8 * fx;
+        battleContext.strokeStyle = "#c88020"; battleContext.lineWidth = 4; battleContext.lineCap = "round";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 12 * fx, feet - 20);
+        battleContext.quadraticCurveTo(x - 24 * fx, feet - 34 + tailWag * .3, x - 28 * fx, feet - 16 + tailWag);
+        battleContext.stroke();
+
+        // 虎皮裙（黄底黑纹）
+        battleContext.fillStyle = "#e8a830";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 52);
+        battleContext.quadraticCurveTo(x - 20, feet - 20, x - 16, feet - 2);
+        battleContext.lineTo(x + 16, feet - 2);
+        battleContext.quadraticCurveTo(x + 20, feet - 20, x + 16, feet - 52);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "#6a4a10"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(x - 12, feet - 40); battleContext.lineTo(x + 2, feet - 34); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 8, feet - 44); battleContext.lineTo(x + 14, feet - 30); battleContext.stroke();
+
+        // 毛腿 + 草鞋（可动弓步）
+        const lunge = ph.strike * 9;
+        battleContext.fillStyle = "#d8a060";
+        limb(x - 5 + lunge * fx, feet - 12, 12, 0.2 * fx, 9, "#d8a060");
+        limb(x + 5 - lunge * .5 * fx, feet - 12, 12, -0.2 * fx, 9, "#d8a060");
+        battleContext.fillStyle = "#8a6a2a";
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + lunge * fx, feet - 4, 12, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 - lunge * .5 * fx, feet - 4, 12, 4, 2); battleContext.fill();
+
+        // 锁子黄金甲上身（随躯干前倾）
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGrad = battleContext.createLinearGradient(0, -16, 0, 8);
+        armorGrad.addColorStop(0, "#f0d868"); armorGrad.addColorStop(.6, "#e8a830"); armorGrad.addColorStop(1, "#c88020");
+        battleContext.fillStyle = armorGrad;
+        battleContext.beginPath(); battleContext.roundRect(-16, -16, 32, 26, 7); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 虎皮护肩
+        battleContext.fillStyle = "#e8a830";
+        battleContext.beginPath(); battleContext.roundRect(-20, -18, 9, 12, 4); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(11, -18, 9, 12, 4); battleContext.fill(); battleContext.stroke();
+
+        // 持金箍棒手臂（可动：棍法横扫/劈下）
+        const armAng = (ph.windup * 1.7 - ph.strike * 1.5 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(10 * fx, -8);
+        battleContext.rotate(armAng);
+        limb(0, 0, 14, 0, 7, "#d8a060");
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.5 - ph.strike * 1.9) * fx);
+        limb(0, 0, 12, 0, 6, "#c88020");
+        battleContext.fillStyle = "#d8a060";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        // 金箍棒（如意金箍棒，金色长棍，两端金箍）
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.35 * fx);
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(16 * fx, -46); battleContext.stroke();
+        battleContext.fillStyle = "#f0d868"; battleContext.strokeStyle = "#8a6a1a"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.roundRect(13 * fx, -48, 7, 7, 2); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(-3, -2, 7, 7, 2); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 猴脸（毛茸茸的雷公嘴 + 火眼金睛，随朝向镜像）
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .3;
+        battleContext.fillStyle = "#d8a060";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 12, 13, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#e8b070";
+        battleContext.beginPath(); battleContext.arc(headX - 10 * fx, headY + 2, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(headX + 10 * fx, headY + 2, 4, 0, Math.PI * 2); battleContext.fill();
+        // 火眼金睛（一双，攻击时更亮）
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.fillStyle = angry ? "#ffb020" : "#ffd020";
+        battleContext.beginPath(); battleContext.arc(headX + 4 * fx, headY - 3, 2.6, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(headX + 10 * fx, headY - 3, 2.6, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX + 4 * fx, headY - 3, 1.3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(headX + 10 * fx, headY - 3, 1.3, 0, Math.PI * 2); battleContext.fill();
+        // 雷公嘴
+        battleContext.fillStyle = "#c88020";
+        battleContext.beginPath(); battleContext.moveTo(headX + 6 * fx, headY + 6); battleContext.lineTo(headX + 9 * fx, headY + 8); battleContext.lineTo(headX + 6 * fx, headY + 9); battleContext.closePath(); battleContext.fill();
+        // 凤翅紫金冠（两根长翎，随动作摆动）
+        battleContext.fillStyle = "#c88020";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 8, 9, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "#e03a2e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX - 6 * fx, headY - 12); battleContext.quadraticCurveTo(headX - 14 * fx, headY - 24 + idleBob, headX - 18 * fx, headY - 20); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(headX + 6 * fx, headY - 12); battleContext.quadraticCurveTo(headX + 14 * fx, headY - 24 + idleBob, headX + 18 * fx, headY - 20); battleContext.stroke();
+
+        battleContext.restore();
+      }
+
+      // 周瑜：赤壁大都督，羽扇纶巾，儒将风范（赤壁鏖战）
+      function drawZhouyu(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 5 + 2) * 1.2;
+        const ph = attackPhases(p);
+        // 儒将佩剑：挥出时剑前刺 + 身体前倾，羽扇后摆保持平衡
+        const lean = ph.strike * 0.24 * fx - ph.windup * 0.08 * fx;
+
+        // 脚下影子
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 22, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // 白色儒袍（长袍，儒将标志）
+        const robeSway = Math.sin(battle.elapsed * 4 + 2) * 2.5 + ph.strike * 6 * fx;
+        battleContext.fillStyle = "#f0ede0";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 54);
+        battleContext.quadraticCurveTo(x - 22, feet - 20 + robeSway, x - 18, feet - 2);
+        battleContext.lineTo(x + 18, feet - 2);
+        battleContext.quadraticCurveTo(x + 22, feet - 20 + robeSway, x + 16, feet - 54);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#9a9a8c"; battleContext.stroke();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(x, feet - 52); battleContext.lineTo(x, feet - 4); battleContext.stroke();
+
+        // 双腿（可动弓步）
+        const lunge = ph.strike * 8;
+        battleContext.fillStyle = "#f0ede0";
+        limb(x - 5 + lunge * fx, feet - 12, 12, 0.18 * fx, 9, "#f0ede0", "#9a9a8c");
+        limb(x + 5 - lunge * .5 * fx, feet - 12, 12, -0.18 * fx, 9, "#f0ede0", "#9a9a8c");
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + lunge * fx, feet - 4, 12, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 - lunge * .5 * fx, feet - 4, 12, 4, 2); battleContext.fill();
+
+        // 银甲（儒将轻甲，随躯干前倾）
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGrad = battleContext.createLinearGradient(0, -16, 0, 8);
+        armorGrad.addColorStop(0, "#e4eaef"); armorGrad.addColorStop(1, "#c8d0d8");
+        battleContext.fillStyle = armorGrad;
+        battleContext.beginPath(); battleContext.roundRect(-15, -16, 30, 24, 6); battleContext.fill();
+        battleContext.strokeStyle = "#7a8288"; battleContext.stroke();
+        const mir = battleContext.createRadialGradient(-1, -6, 1, 0, -3, 6);
+        mir.addColorStop(0, "#f0d868"); mir.addColorStop(1, "#c8a23a");
+        battleContext.fillStyle = mir;
+        battleContext.beginPath(); battleContext.arc(0, -3, 5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#8a6a1a"; battleContext.stroke();
+
+        // 羽扇（左手，攻击时后摆保持平衡）
+        const fanAng = (-0.3 + ph.strike * 0.5) * fx;
+        battleContext.save();
+        battleContext.translate(-8 * fx, -10);
+        battleContext.rotate(fanAng);
+        limb(0, 0, 12, 0, 6, "#f0ede0", "#9a9a8c");
+        battleContext.translate(0, -12);
+        battleContext.strokeStyle = "#e8e0d0"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(0, -10); battleContext.stroke();
+        battleContext.fillStyle = "#f0ede0"; battleContext.strokeStyle = "#9a9a8c"; battleContext.lineWidth = 1;
+        battleContext.beginPath(); battleContext.ellipse(0, -14, 12, 7, 0, 0, Math.PI * 2); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+
+        // 长剑（右手，儒将佩剑：前刺）
+        const armAng = (ph.windup * 1.1 - ph.strike * 0.9 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(8 * fx, -8);
+        battleContext.rotate(armAng);
+        limb(0, 0, 14, 0, 7, "#c8d0d8");
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.4 - ph.strike * 1.2) * fx);
+        limb(0, 0, 12, 0, 6, "#9aa2a8");
+        battleContext.fillStyle = "#f5d0a8";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.15 * fx);
+        battleContext.strokeStyle = "#9aa2a8"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(5 * fx, -30); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(5 * fx, -30); battleContext.lineTo(1 * fx, -38); battleContext.lineTo(6 * fx, -34); battleContext.lineTo(9 * fx, -38); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 俊美面容（白皙儒雅 + 细长凤眼）
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .4;
+        battleContext.fillStyle = "#f5d0a8";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 11, 13, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.fillStyle = "#18251e";
+        battleContext.fillRect(headX + 2, headY - 3 - (angry ? 1 : 0), 4, 2); battleContext.fillRect(headX - 7, headY - 3 - (angry ? 1 : 0), 4, 2);
+        // 纶巾（青色儒巾 + 飘带）
+        battleContext.fillStyle = "#3a7a5a";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 8, 10, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "#3a7a5a"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX - 8, headY - 12); battleContext.quadraticCurveTo(headX - 16, headY - 16, headX - 20, headY - 8 + robeSway * .3); battleContext.stroke();
+
+        battleContext.restore();
+      }
+
+      // 张飞：黑脸虬髯、丈八蛇矛（虎牢关 AI 队友）
+      function drawZhangfei(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 6 + 1) * 1.2;
+        const ph = attackPhases(p);
+        // 张飞刚猛：蛇矛突刺 + 大幅前倾
+        const lean = ph.strike * 0.3 * fx - ph.windup * 0.12 * fx;
+
+        // 脚下影子
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 24, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // 黑披风
+        const capeSway = Math.sin(battle.elapsed * 3 + 1) * 4 + ph.strike * 12 * fx;
+        battleContext.fillStyle = "#1a1a1a";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 13, feet - 58);
+        battleContext.quadraticCurveTo(x - 30 - capeSway, feet - 40, x - 34 - capeSway, feet - 8);
+        battleContext.lineTo(x + 20 - capeSway * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 20, feet - 40, x + 15, feet - 56);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // 玄甲下摆
+        const robeSway = Math.sin(battle.elapsed * 5 + 1) * 2.5 + ph.strike * 6 * fx;
+        battleContext.fillStyle = "#2a2a30";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 54);
+        battleContext.quadraticCurveTo(x - 22, feet - 22 + robeSway, x - 19, feet - 2);
+        battleContext.lineTo(x + 17, feet - 2);
+        battleContext.quadraticCurveTo(x + 21, feet - 22 + robeSway, x + 16, feet - 54);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+
+        // 双腿（可动弓步）
+        const lunge = ph.strike * 10;
+        battleContext.fillStyle = "#1a1a1a";
+        limb(x - 5 + lunge * fx, feet - 12, 12, 0.2 * fx, 9, "#1a1a1a");
+        limb(x + 5 - lunge * .5 * fx, feet - 12, 12, -0.2 * fx, 9, "#1a1a1a");
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + lunge * fx, feet - 4, 13, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 - lunge * .5 * fx, feet - 4, 13, 4, 2); battleContext.fill();
+
+        // 玄铁甲上身（随躯干前倾）
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGradF = battleContext.createLinearGradient(0, -14, 0, 10);
+        armorGradF.addColorStop(0, "#4e4e5c"); armorGradF.addColorStop(.55, "#3a3a44"); armorGradF.addColorStop(1, "#26262e");
+        battleContext.fillStyle = armorGradF;
+        battleContext.beginPath(); battleContext.roundRect(-16, -14, 32, 26, 7); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#2a2a30";
+        battleContext.beginPath(); battleContext.roundRect(-19, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(11, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#8a8a9a";
+        battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#3a3a44"; battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.stroke();
+
+        // 持蛇矛手臂（可动：突刺）
+        const armAng = (ph.windup * 1.5 - ph.strike * 0.9 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(10 * fx, -8);
+        battleContext.rotate(armAng);
+        limb(0, 0, 14, 0, 8, "#3a3a44");
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.5 - ph.strike * 1.1) * fx);
+        limb(0, 0, 12, 0, 7, "#26262e");
+        battleContext.fillStyle = "#4a3328";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        // 丈八蛇矛（蛇形波浪矛头）
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.15 * fx);
+        battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(6 * fx, -34); battleContext.stroke();
+        battleContext.strokeStyle = "#8a5a32"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(6 * fx, -34); battleContext.lineTo(12 * fx, -54); battleContext.stroke();
+        battleContext.fillStyle = "#e8e8e0"; battleContext.strokeStyle = "#8a5a32"; battleContext.lineWidth = 2;
+        battleContext.beginPath();
+        battleContext.moveTo(12 * fx, -54);
+        battleContext.lineTo(16 * fx, -62);
+        battleContext.quadraticCurveTo(19 * fx, -66, 16 * fx, -70);
+        battleContext.lineTo(13 * fx, -62);
+        battleContext.quadraticCurveTo(10 * fx, -66, 8 * fx, -68);
+        battleContext.lineTo(12 * fx, -58);
+        battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 黑脸（豹头环眼 + 怒目）
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .4;
+        battleContext.fillStyle = "#4a3328";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 12, 14, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 环眼（怒目圆睁，攻击时更瞪大）
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.beginPath(); battleContext.arc(headX + 5, headY - 2, angry ? 3.5 : 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX + 5, headY - 2, 1.5, 0, Math.PI * 2); battleContext.fill();
+        // 虬髯（浓密络腮胡）
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath();
+        battleContext.moveTo(headX, headY + 6);
+        battleContext.quadraticCurveTo(headX - 6, headY + 20, headX - 10, headY + 34);
+        battleContext.stroke();
+        battleContext.beginPath();
+        battleContext.moveTo(headX, headY + 6);
+        battleContext.quadraticCurveTo(headX + 6, headY + 20, headX + 10, headY + 34);
+        battleContext.stroke();
+        // 黑盔
+        battleContext.fillStyle = "#1a1a1a";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 8, 12, Math.PI, 0); battleContext.fill();
+        battleContext.fillRect(headX - 12, headY - 11, 24, 5);
+
+        battleContext.restore();
+      }
+
+      // 曹军骑兵（张郃狂暴召唤）：战马 + 持矛骑士
+      function drawCavalry(c) {
+        const x = c.x, feet = c.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+        const fx = -1;  // 从右向左冲
+
+        // 影子
+        battleContext.fillStyle = "rgba(24,37,30,.22)";
+        battleContext.beginPath(); battleContext.ellipse(x, BATTLE_GROUND + 4, 28, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 战马（冲锋姿态，前腿扬起）——
+        battleContext.fillStyle = "#5a4a34";
+        battleContext.beginPath(); battleContext.roundRect(x - 26, feet - 40, 52, 28, 8); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 马头（前伸）
+        battleContext.fillStyle = "#5a4a34";
+        battleContext.beginPath(); battleContext.ellipse(x - 34 * -fx, feet - 44, 10, 8, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.stroke();
+        // 马鬃
+        battleContext.strokeStyle = "#2a2014"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(x - 8, feet - 48); battleContext.lineTo(x - 2, feet - 60); battleContext.stroke();
+        // 马腿（奔跑）
+        const gallop = Math.sin(battle.elapsed * 18) * 6;
+        battleContext.strokeStyle = "#3a2c1a"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(x - 16, feet - 14); battleContext.lineTo(x - 18 + gallop * .5, feet - 2); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 16, feet - 14); battleContext.lineTo(x + 18 - gallop * .5, feet - 2); battleContext.stroke();
+
+        // —— 骑士（持矛曹军）——
+        battleContext.fillStyle = "#4a5560";
+        battleContext.beginPath(); battleContext.roundRect(x - 12, feet - 66, 24, 28, 6); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 骑头盔甲
+        battleContext.fillStyle = "#5c6a78"; battleContext.fillRect(x - 10, feet - 62, 20, 10);
+        // 骑士头 + 盔
+        battleContext.fillStyle = "#c98d5f";
+        battleContext.beginPath(); battleContext.arc(x - 2, feet - 72, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.stroke();
+        battleContext.fillStyle = "#2e3440";
+        battleContext.beginPath(); battleContext.arc(x - 2, feet - 74, 9, Math.PI, 0); battleContext.fill();
+        // 长矛（向前直刺）
+        battleContext.strokeStyle = "#8a6a3f"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(x - 4, feet - 60); battleContext.lineTo(x - 40 * -fx, feet - 66); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4";
+        battleContext.beginPath(); battleContext.moveTo(x - 40 * -fx, feet - 66); battleContext.lineTo(x - 48 * -fx, feet - 68); battleContext.lineTo(x - 40 * -fx, feet - 60); battleContext.closePath(); battleContext.fill();
+
+        battleContext.restore();
+      }
+
+      // 震地波（吕布）：地面扩散的金红色冲击波
+      function drawShockwave(sw) {
+        battleContext.save();
+        battleContext.globalAlpha = 0.9;
+        const gy = BATTLE_GROUND + 4;
+        const grad = battleContext.createLinearGradient(sw.x - 30, gy, sw.x + 30, gy);
+        grad.addColorStop(0, "rgba(255,160,60,0)");
+        grad.addColorStop(.5, "rgba(255,180,70,.9)");
+        grad.addColorStop(1, "rgba(255,160,60,0)");
+        battleContext.fillStyle = grad;
+        battleContext.beginPath();
+        battleContext.ellipse(sw.x, gy, 30, 10, 0, 0, Math.PI * 2);
+        battleContext.fill();
+        // 顶部尖峰
+        battleContext.fillStyle = "rgba(255,200,90,.85)";
+        battleContext.beginPath();
+        battleContext.moveTo(sw.x - 8, gy);
+        battleContext.lineTo(sw.x, gy - 34 - (sw.r % 20));
+        battleContext.lineTo(sw.x + 8, gy);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.restore();
+      }
+
+      // 赤兔马（吕布冲锋）：火红战马 + 吕布骑乘
+      function drawChitu(c) {
+        const x = c.x, feet = c.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+        // 影子
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, BATTLE_GROUND + 4, 30, 6, 0, 0, Math.PI * 2); battleContext.fill();
+        // 赤兔马（火红身躯）
+        battleContext.fillStyle = "#a03020";
+        battleContext.beginPath(); battleContext.roundRect(x - 28, feet - 42, 56, 30, 8); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 马头（前伸）
+        battleContext.fillStyle = "#a03020";
+        battleContext.beginPath(); battleContext.ellipse(x + 34, feet - 46, 11, 9, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.stroke();
+        // 马鬃（火红飘动）
+        battleContext.strokeStyle = "#c84030"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(x + 6, feet - 50); battleContext.lineTo(x + 12, feet - 64); battleContext.stroke();
+        // 马腿（奔跑）
+        const gallop = Math.sin(battle.elapsed * 20) * 7;
+        battleContext.strokeStyle = "#6a2014"; battleContext.lineWidth = 5;
+        battleContext.beginPath(); battleContext.moveTo(x - 18, feet - 14); battleContext.lineTo(x - 20 + gallop * .5, feet - 2); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 18, feet - 14); battleContext.lineTo(x + 20 - gallop * .5, feet - 2); battleContext.stroke();
+        // 骑士（吕布，方天画戟）
+        battleContext.fillStyle = "#7a3a2a";
+        battleContext.beginPath(); battleContext.roundRect(x - 13, feet - 68, 26, 28, 6); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#c98d5f";
+        battleContext.beginPath(); battleContext.arc(x - 2, feet - 74, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.stroke();
+        battleContext.fillStyle = "#5a2a1a";
+        battleContext.beginPath(); battleContext.arc(x - 2, feet - 76, 9, Math.PI, 0); battleContext.fill();
+        // 方天画戟
+        battleContext.strokeStyle = "#8a3a20"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(x - 6, feet - 62); battleContext.lineTo(x - 16, feet - 90); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4";
+        battleContext.beginPath(); battleContext.moveTo(x - 16, feet - 90); battleContext.lineTo(x - 22, feet - 92); battleContext.lineTo(x - 16, feet - 84); battleContext.closePath(); battleContext.fill();
+        battleContext.restore();
+      }
+
+      function drawGuanyu(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 4) * 1.2;       // 呼吸起伏
+        const ph = attackPhases(p);                                // 攻击三段
+        const moving = Math.abs(p.moveDir || 0) > 0;               // 是否移动
+        const walk = moving ? Math.sin(battle.elapsed * 14) * 3 : 0; // 步伐摆动
+        // 躯干前倾角（攻击挥出时前冲，起手时后仰，平时挺直）
+        const lean = ph.strike * 0.22 * fx - ph.windup * 0.12 * fx;
+
+        // —— 脚下影子 ——
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 24, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 绿披风（写实武将标志，在身后飘扬，随攻击甩动）——
+        const capeSway = Math.sin(battle.elapsed * 3) * 4 + ph.strike * 10 * fx;
+        battleContext.fillStyle = "#1f5234";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 13, feet - 58);
+        battleContext.quadraticCurveTo(x - 30 - capeSway, feet - 40, x - 34 - capeSway, feet - 8);
+        battleContext.lineTo(x + 20 - capeSway * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 20, feet - 40, x + 15, feet - 56);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // —— 绿袍下摆（随风摆动）——
+        const robeSway = Math.sin(battle.elapsed * 5) * 2.5 + ph.strike * 6 * fx;
+        battleContext.fillStyle = "#2e6b41";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 54);
+        battleContext.quadraticCurveTo(x - 22, feet - 22 + robeSway, x - 19, feet - 2);
+        battleContext.lineTo(x + 17, feet - 2);
+        battleContext.quadraticCurveTo(x + 21, feet - 22 + robeSway, x + 16, feet - 54);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+
+        // —— 双腿（可动：弓箭步）——
+        const frontLeg = ph.strike > 0 ? 8 : 0;     // 挥出时前腿弓步前伸
+        const backLeg = ph.strike > 0 ? -6 : 0;     // 后腿蹬地
+        // 前腿（面向侧）
+        battleContext.fillStyle = "#253b30";
+        limb(x - 5 + frontLeg * fx, feet - 12, 12, 0.15 * fx, 9, "#253b30");
+        limb(x + 5 + backLeg * fx, feet - 12, 12, -0.15 * fx, 9, "#253b30");
+        // 战靴
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + frontLeg * fx, feet - 4, 13, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 + backLeg * fx, feet - 4, 13, 4, 2); battleContext.fill();
+
+        // —— 铠甲上身（绿甲 + 护心镜 + 鳞甲纹），整体随躯干前倾 ——
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGradG = battleContext.createLinearGradient(0, -14, 0, 10);
+        armorGradG.addColorStop(0, "#4d9565"); armorGradG.addColorStop(.55, "#3a8050"); armorGradG.addColorStop(1, "#2c6640");
+        battleContext.fillStyle = armorGradG;
+        battleContext.beginPath(); battleContext.roundRect(-16, -14, 32, 26, 7); battleContext.fill(); battleContext.stroke();
+        // 肩甲
+        battleContext.fillStyle = "#2e6b41";
+        battleContext.beginPath(); battleContext.roundRect(-19, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(11, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        // 鳞甲纹
+        battleContext.strokeStyle = "rgba(0,0,0,.18)"; battleContext.lineWidth = 1;
+        for (let ry = -10; ry < 8; ry += 6) {
+          battleContext.beginPath(); battleContext.moveTo(-14, ry); battleContext.lineTo(14, ry); battleContext.stroke();
+        }
+        battleContext.lineWidth = 2.5;
+        // 护心镜
+        const mirrorGradG = battleContext.createRadialGradient(-2, -2, 1, 0, 0, 6);
+        mirrorGradG.addColorStop(0, "#f4d878"); mirrorGradG.addColorStop(.6, "#c9a23a"); mirrorGradG.addColorStop(1, "#8f6a1a");
+        battleContext.fillStyle = mirrorGradG;
+        battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#7a5a1a"; battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.fillStyle = "#fff6d0";
+        battleContext.beginPath(); battleContext.arc(-2, -2, 1.8, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 持刀手臂（可动：上臂 + 小臂 + 青龙偃月刀）——
+        // 挥刀：起手高举蓄力 → 挥出劈下 → 收式回位
+        const armAng = (ph.windup * 1.6 - ph.strike * 1.5 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(10 * fx, -8);
+        battleContext.rotate(armAng);
+        // 上臂
+        limb(0, 0, 14, 0, 7, "#3a8050");
+        // 小臂 + 刀（整体旋转）
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.5 - ph.strike * 1.8) * fx);
+        limb(0, 0, 12, 0, 6, "#2c6640");
+        // 手
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        // 青龙偃月刀（长柄 + 直刃 + 回钩 + 龙纹）
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.3 * fx);
+        battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(4 * fx, -30); battleContext.stroke();
+        battleContext.strokeStyle = "#8a5a32"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(4 * fx, -30); battleContext.lineTo(10 * fx, -52); battleContext.stroke();
+        // 刀身
+        battleContext.fillStyle = "#e8e8e0"; battleContext.strokeStyle = "#8a5a32"; battleContext.lineWidth = 2;
+        battleContext.beginPath();
+        battleContext.moveTo(10 * fx, -52);
+        battleContext.lineTo(17 * fx, -66);
+        battleContext.lineTo(22 * fx, -62);
+        battleContext.lineTo(14 * fx, -50);
+        battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 回钩
+        battleContext.beginPath();
+        battleContext.moveTo(17 * fx, -66); battleContext.quadraticCurveTo(22 * fx, -68, 23 * fx, -63); battleContext.lineTo(19 * fx, -61); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 反光
+        battleContext.fillStyle = "#fff"; battleContext.globalAlpha = .5;
+        battleContext.beginPath(); battleContext.moveTo(12 * fx, -53); battleContext.lineTo(15 * fx, -63); battleContext.lineTo(16 * fx, -60); battleContext.lineTo(13 * fx, -52); battleContext.closePath(); battleContext.fill();
+        battleContext.globalAlpha = 1;
+        battleContext.restore();
+        battleContext.restore();
+
+        // —— 枣红脸（写实立绘：面如重枣 + 丹凤眼 + 卧蚕眉）——
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .4;
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 12, 14, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 脸侧暗部
+        battleContext.fillStyle = "rgba(0,0,0,.12)";
+        battleContext.beginPath(); battleContext.ellipse(headX + 4, headY, 7, 13, 0, 0, Math.PI * 2); battleContext.fill();
+        // 丹凤眼（攻击时怒目睁大）
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = angry ? 2.5 : 2;
+        const eyeX = headX + 3, eyeY = headY - 2;
+        battleContext.beginPath(); battleContext.moveTo(eyeX - 5, eyeY); battleContext.quadraticCurveTo(eyeX, eyeY - (angry ? 3 : 2), eyeX + 5, eyeY + 1); battleContext.stroke();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(eyeX + 1, eyeY + .5, 1.4, 0, Math.PI * 2); battleContext.fill();
+        // 卧蚕眉（怒则上挑）
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath();
+        battleContext.moveTo(headX - 6, headY - 7);
+        battleContext.quadraticCurveTo(headX, headY - (angry ? 11 : 9), headX + 7, headY - 6);
+        battleContext.stroke();
+        battleContext.lineWidth = 2.5;
+        // 青巾幞头
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 7, 12, Math.PI, 0); battleContext.fill();
+        battleContext.fillRect(headX - 12, headY - 10, 24, 5);
+        battleContext.fillStyle = "#2e6b41";
+        battleContext.fillRect(headX - 12, headY - 9, 24, 3);
+        battleContext.fillRect(headX - 9, headY - 6, 4, 16 + robeSway * .5);
+        battleContext.fillRect(headX + 5, headY - 6, 4, 14 + robeSway * .4);
+        // 五绺长髯
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath();
+        battleContext.moveTo(headX, headY + 6);
+        battleContext.quadraticCurveTo(headX - 2, headY + 30 + robeSway * .7, headX - 6, headY + 50 + robeSway);
+        battleContext.stroke();
+        battleContext.lineWidth = 2.5;
+        battleContext.beginPath(); battleContext.moveTo(headX - 5, headY + 8); battleContext.quadraticCurveTo(headX - 9, headY + 28, headX - 13, headY + 42); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(headX + 5, headY + 8); battleContext.quadraticCurveTo(headX + 9, headY + 28, headX + 13, headY + 42); battleContext.stroke();
+        battleContext.lineWidth = 2.5;
+
+        battleContext.restore();
+      }
+
+      // 赵云：银甲银枪，白袍俊朗（长坂坡英雄）
+      function drawZhaoyun(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 4 + 1) * 1.2;
+        const ph = attackPhases(p);
+        const moving = Math.abs(p.moveDir || 0) > 0;
+        // 赵云是枪法——突刺（strike 时手臂前伸突刺，非劈砍）
+        const lean = ph.strike * 0.26 * fx - ph.windup * 0.1 * fx;
+
+        // —— 脚下影子 ——
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 24, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 白披风（常山赵子龙，白袍银甲）——
+        const capeSwayZ = Math.sin(battle.elapsed * 3) * 4 + ph.strike * 12 * fx;
+        battleContext.fillStyle = "#d8dde2";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 13, feet - 58);
+        battleContext.quadraticCurveTo(x - 30 - capeSwayZ, feet - 40, x - 34 - capeSwayZ, feet - 8);
+        battleContext.lineTo(x + 20 - capeSwayZ * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 20, feet - 40, x + 15, feet - 56);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(90,100,110,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // —— 白袍下摆 ——
+        const robeSway = Math.sin(battle.elapsed * 5) * 2.5 + ph.strike * 6 * fx;
+        battleContext.fillStyle = "#e8ece8";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 54);
+        battleContext.quadraticCurveTo(x - 22, feet - 22 + robeSway, x - 19, feet - 2);
+        battleContext.lineTo(x + 17, feet - 2);
+        battleContext.quadraticCurveTo(x + 21, feet - 22 + robeSway, x + 16, feet - 54);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#8a928a"; battleContext.stroke();
+
+        // —— 双腿（可动：突刺时前腿弓步前冲）——
+        const lunge = ph.strike * 10;
+        battleContext.fillStyle = "#a8b0b8";
+        limb(x - 5 + lunge * fx, feet - 12, 12, 0.2 * fx, 9, "#a8b0b8");
+        limb(x + 5 - lunge * .5 * fx, feet - 12, 12, -0.2 * fx, 9, "#a8b0b8");
+        battleContext.fillStyle = "#4a5058";
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + lunge * fx, feet - 4, 13, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 - lunge * .5 * fx, feet - 4, 13, 4, 2); battleContext.fill();
+
+        // —— 银甲上身（随躯干前倾）——
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGradZ = battleContext.createLinearGradient(0, -14, 0, 10);
+        armorGradZ.addColorStop(0, "#e4eaef"); armorGradZ.addColorStop(.55, "#c8d0d8"); armorGradZ.addColorStop(1, "#9aa4ac");
+        battleContext.fillStyle = armorGradZ;
+        battleContext.beginPath(); battleContext.roundRect(-16, -14, 32, 26, 7); battleContext.fill();
+        battleContext.strokeStyle = "#7a8288"; battleContext.stroke();
+        battleContext.fillStyle = "#d8dde2";
+        battleContext.beginPath(); battleContext.roundRect(-19, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(11, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.strokeStyle = "rgba(90,100,110,.3)"; battleContext.lineWidth = 1;
+        for (let ry = -10; ry < 8; ry += 6) {
+          battleContext.beginPath(); battleContext.moveTo(-14, ry); battleContext.lineTo(14, ry); battleContext.stroke();
+        }
+        battleContext.lineWidth = 2.5;
+        battleContext.fillStyle = "#eef2f4";
+        battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#9aa2a8"; battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.fillStyle = "#ffffff";
+        battleContext.beginPath(); battleContext.arc(-2, -2, 1.8, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 持枪手臂（可动：突刺前伸）——
+        const armAng = (ph.windup * 1.2 - ph.strike * 0.8 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(10 * fx, -8);
+        battleContext.rotate(armAng);
+        limb(0, 0, 14, 0, 7, "#c8d0d8");
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.4 - ph.strike * 0.9) * fx);
+        limb(0, 0, 12, 0, 6, "#9aa4ac");
+        battleContext.fillStyle = "#e8d0b8";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        // 龙胆亮银枪（直刺）
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.1 * fx);
+        battleContext.strokeStyle = "#9aa2a8"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(6 * fx, -34); battleContext.stroke();
+        battleContext.strokeStyle = "#c8d0d8"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(1 * fx, -2); battleContext.lineTo(5 * fx, -32); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#7a8288"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath();
+        battleContext.moveTo(6 * fx, -34); battleContext.lineTo(13 * fx, -36); battleContext.lineTo(6 * fx, -26); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.arc(6 * fx, -30, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+        battleContext.restore();
+
+        // —— 白净脸庞（面如冠玉 + 剑眉星目）——
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .4;
+        battleContext.fillStyle = "#e8d0b8";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 12, 14, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "rgba(0,0,0,.08)";
+        battleContext.beginPath(); battleContext.ellipse(headX + 4, headY, 7, 13, 0, 0, Math.PI * 2); battleContext.fill();
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = angry ? 2.5 : 2;
+        const eyeX = headX + 3, eyeY = headY - 2;
+        battleContext.beginPath(); battleContext.moveTo(eyeX - 5, eyeY); battleContext.quadraticCurveTo(eyeX, eyeY - (angry ? 3 : 2), eyeX + 5, eyeY + 1); battleContext.stroke();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(eyeX + 1, eyeY + .5, 1.4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath();
+        battleContext.moveTo(headX - 6, headY - 7);
+        battleContext.quadraticCurveTo(headX, headY - (angry ? 11 : 9), headX + 7, headY - 6);
+        battleContext.stroke();
+        battleContext.lineWidth = 2.5;
+        // 银盔 + 白缨
+        battleContext.fillStyle = "#c8d0d8";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 7, 12, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#7a8288"; battleContext.stroke();
+        battleContext.fillRect(headX - 12, headY - 10, 24, 5);
+        battleContext.fillStyle = "#f0f2f0";
+        battleContext.beginPath();
+        battleContext.moveTo(headX - 2, headY - 18); battleContext.lineTo(headX, headY - 26); battleContext.lineTo(headX + 2, headY - 18); battleContext.closePath(); battleContext.fill();
+        battleContext.fillStyle = "#d8dde2";
+        battleContext.fillRect(headX - 9, headY - 5, 4, 14 + robeSway * .5);
+        battleContext.fillRect(headX + 5, headY - 5, 4, 12 + robeSway * .4);
+
+        battleContext.restore();
+      }
+
+      // 刘备：黄袍双股剑（虎牢关英雄，三英之首）
+      function drawLiubei(p) {
+        const x = p.x, feet = p.y;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = p.facing;
+        const idleBob = Math.sin(battle.elapsed * 4 + 2) * 1.2;
+        const ph = attackPhases(p);
+        const moving = Math.abs(p.moveDir || 0) > 0;
+        // 双股剑交叉挥砍：挥出时身体前倾、双臂交叉挥出
+        const lean = ph.strike * 0.24 * fx - ph.windup * 0.1 * fx;
+
+        // —— 脚下影子 ——
+        battleContext.fillStyle = "rgba(24,37,30,.25)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 4, 24, 6, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // —— 黄披风（汉室宗亲）——
+        const capeSwayL = Math.sin(battle.elapsed * 3) * 4 + ph.strike * 11 * fx;
+        battleContext.fillStyle = "#a8842a";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 13, feet - 58);
+        battleContext.quadraticCurveTo(x - 30 - capeSwayL, feet - 40, x - 34 - capeSwayL, feet - 8);
+        battleContext.lineTo(x + 20 - capeSwayL * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 20, feet - 40, x + 15, feet - 56);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(90,70,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // —— 黄袍下摆 ——
+        const robeSway = Math.sin(battle.elapsed * 5) * 2.5 + ph.strike * 6 * fx;
+        battleContext.fillStyle = "#c9a23a";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 16, feet - 54);
+        battleContext.quadraticCurveTo(x - 22, feet - 22 + robeSway, x - 19, feet - 2);
+        battleContext.lineTo(x + 17, feet - 2);
+        battleContext.quadraticCurveTo(x + 21, feet - 22 + robeSway, x + 16, feet - 54);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#7a5a1a"; battleContext.stroke();
+
+        // —— 双腿（可动弓步）——
+        const lunge = ph.strike * 8;
+        battleContext.fillStyle = "#8a6a2f";
+        limb(x - 5 + lunge * fx, feet - 12, 12, 0.18 * fx, 9, "#8a6a2f");
+        limb(x + 5 - lunge * .5 * fx, feet - 12, 12, -0.18 * fx, 9, "#8a6a2f");
+        battleContext.fillStyle = "#3a2c14";
+        battleContext.beginPath(); battleContext.roundRect(x - 13 + lunge * fx, feet - 4, 13, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x + 1 - lunge * .5 * fx, feet - 4, 13, 4, 2); battleContext.fill();
+
+        // —— 金甲上身（随躯干前倾）——
+        battleContext.save();
+        battleContext.translate(x, feet - 52);
+        battleContext.rotate(lean);
+        const armorGradL = battleContext.createLinearGradient(0, -14, 0, 10);
+        armorGradL.addColorStop(0, "#e8c44a"); armorGradL.addColorStop(.55, "#c9a23a"); armorGradL.addColorStop(1, "#9a7720");
+        battleContext.fillStyle = armorGradL;
+        battleContext.beginPath(); battleContext.roundRect(-16, -14, 32, 26, 7); battleContext.fill();
+        battleContext.strokeStyle = "#7a5a1a"; battleContext.stroke();
+        battleContext.fillStyle = "#d7b45a";
+        battleContext.beginPath(); battleContext.roundRect(-19, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.roundRect(11, -15, 8, 15, 3); battleContext.fill(); battleContext.stroke();
+        battleContext.strokeStyle = "rgba(90,70,30,.3)"; battleContext.lineWidth = 1;
+        for (let ry = -10; ry < 8; ry += 6) {
+          battleContext.beginPath(); battleContext.moveTo(-14, ry); battleContext.lineTo(14, ry); battleContext.stroke();
+        }
+        battleContext.lineWidth = 2.5;
+        battleContext.fillStyle = "#e8c84a";
+        battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#7a5a1a"; battleContext.beginPath(); battleContext.arc(0, 0, 5.5, 0, Math.PI * 2); battleContext.stroke();
+
+        // —— 持双剑手臂（可动：交叉挥砍）——
+        const armAng = (ph.windup * 1.4 - ph.strike * 1.3 + 0.4) * fx;
+        battleContext.save();
+        battleContext.translate(10 * fx, -8);
+        battleContext.rotate(armAng);
+        limb(0, 0, 14, 0, 7, "#c9a23a");
+        battleContext.translate(0, -14);
+        battleContext.rotate((ph.windup * 0.4 - ph.strike * 1.6) * fx);
+        limb(0, 0, 12, 0, 6, "#9a7720");
+        battleContext.fillStyle = "#e8d0b8";
+        battleContext.beginPath(); battleContext.arc(0, -12, 3.5, 0, Math.PI * 2); battleContext.fill();
+        // 双股剑（雌雄双剑，交叉）
+        battleContext.translate(0, -13);
+        battleContext.rotate(-0.25 * fx);
+        battleContext.strokeStyle = "#c8d0d8"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(-2, 0); battleContext.lineTo(8 * fx, -30); battleContext.stroke();
+        battleContext.strokeStyle = "#9aa2a8"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(2, 0); battleContext.lineTo(12 * fx, -32); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#7a8288"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(8 * fx, -30); battleContext.lineTo(12 * fx, -27); battleContext.lineTo(8 * fx, -22); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(12 * fx, -32); battleContext.lineTo(16 * fx, -29); battleContext.lineTo(12 * fx, -24); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+        battleContext.restore();
+
+        // —— 温润脸庞（面如冠玉 + 双耳垂肩）——
+        const headX = x + fx * 2, headY = feet - 70 + idleBob * .4;
+        battleContext.fillStyle = "#e8d0b8";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 12, 14, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 大耳（刘备特征）
+        battleContext.fillStyle = "#e8d0b8";
+        battleContext.beginPath(); battleContext.ellipse(headX - 12, headY + 2, 5, 8, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        const angry = ph.strike > 0 || ph.windup > 0;
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = angry ? 2.5 : 2;
+        const eyeX = headX + 3, eyeY = headY - 2;
+        battleContext.beginPath(); battleContext.moveTo(eyeX - 5, eyeY); battleContext.quadraticCurveTo(eyeX, eyeY - (angry ? 3 : 2), eyeX + 5, eyeY + 1); battleContext.stroke();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(eyeX + 1, eyeY + .5, 1.4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath();
+        battleContext.moveTo(headX - 6, headY - 7);
+        battleContext.quadraticCurveTo(headX, headY - (angry ? 11 : 9), headX + 7, headY - 6);
+        battleContext.stroke();
+        battleContext.lineWidth = 2.5;
+        // 金冠
+        battleContext.fillStyle = "#c9a23a";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 7, 12, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#7a5a1a"; battleContext.stroke();
+        battleContext.fillRect(headX - 12, headY - 10, 24, 5);
+
+        battleContext.restore();
+      }
+
+      const SHOW_HITBOXES = false;             // 受击框/攻击框调试可视化开关（默认关闭）
+      function drawHitboxes() {
+        if (!battle) return;
+        const p = battle.player;
+        const gy = BATTLE_GROUND;
+        const py = p.y;   // 玩家当前 y（跳跃时上升，受击框跟随）
+
+        // 玩家受击框（绿色）：身体碰撞盒，跟随玩家跳跃高度
+        battleContext.save();
+        battleContext.strokeStyle = "rgba(80,255,120,.9)"; battleContext.lineWidth = 2;
+        battleContext.setLineDash([]);
+        battleContext.strokeRect(p.x - PLAYER_BODY_HALF, py - 80, PLAYER_BODY_HALF * 2, 76);
+        // 玩家攻击范围（黄色虚线框）：横扫范围 [身体中心, 刀尖]，跟随玩家跳跃高度
+        const swLo = Math.min(p.x, p.x + p.facing * (PLAYER_BODY_HALF + PLAYER_ATTACK_REACH));
+        const swHi = Math.max(p.x, p.x + p.facing * (PLAYER_BODY_HALF + PLAYER_ATTACK_REACH));
+        battleContext.strokeStyle = "rgba(255,235,80,.75)"; battleContext.setLineDash([4, 4]);
+        battleContext.strokeRect(swLo, py - 70, swHi - swLo, 60);
+
+        // 小怪受击框（红色）：身体碰撞盒
+        battleContext.strokeStyle = "rgba(255,90,90,.9)"; battleContext.setLineDash([]);
+        for (const m of battle.mobs) {
+          if (!m.active || m.hp <= 0) continue;
+          battleContext.strokeRect(m.x - MOB_BODY_HALF, gy - 45, MOB_BODY_HALF * 2, 42);
+          // 小怪攻击框（橙色虚线）：攻击区间 [身体中心 → 手臂尖端]
+          const dir = p.x > m.x ? 1 : -1;
+          const mLo = Math.min(m.x, m.x + dir * (MOB_BODY_HALF + MOB_ATTACK_REACH));
+          const mHi = Math.max(m.x, m.x + dir * (MOB_BODY_HALF + MOB_ATTACK_REACH));
+          battleContext.strokeStyle = "rgba(255,160,60,.8)"; battleContext.setLineDash([3, 3]);
+          battleContext.strokeRect(mLo, gy - 50, mHi - mLo, 48);
+          battleContext.strokeStyle = "rgba(255,90,90,.9)"; battleContext.setLineDash([]);
+        }
+
+        // Boss 受击框（紫色）+ 攻击框（粉色虚线）
+        if (battle.stage === "boss" && battle.boss.hp > 0) {
+          const b = battle.boss;
+          battleContext.strokeStyle = "rgba(200,120,255,.9)";
+          battleContext.strokeRect(b.x - BOSS_BODY_HALF, gy - 90, BOSS_BODY_HALF * 2, 86);
+          const dir = p.x > b.x ? 1 : -1;
+          const bLo = Math.min(b.x, b.x + dir * (BOSS_BODY_HALF + BOSS_ATTACK_REACH));
+          const bHi = Math.max(b.x, b.x + dir * (BOSS_BODY_HALF + BOSS_ATTACK_REACH));
+          battleContext.strokeStyle = "rgba(255,120,200,.8)"; battleContext.setLineDash([3, 3]);
+          battleContext.strokeRect(bLo, gy - 60, bHi - bLo, 56);
+        }
+        battleContext.restore();
+      }
+
+      // 小怪武器类型（按关卡差异化）
+      function mobWeaponType(id) {
+        if (id === "wusheng") return "qiang";       // 华雄西凉兵：长枪
+        if (id === "changban") return "qiang";      // 曹军步卒：长枪
+        if (id === "hulaoguan") return "ji";        // 吕布西凉铁骑：戟
+        if (id === "chibi") return "dun";           // 曹军水军：刀盾
+        if (id === "danao") return "qiang";         // 天兵天将：长枪
+        if (id === "baigujing") return "gun";       // 骷髅小妖：骨棒
+        if (id === "huoyanshan") return "chazi";    // 牛魔小妖：钢叉
+        if (id === "shituoling") return "langya";   // 狮驼小妖：狼牙棒
+        return "dao";                               // 默认短刀
+      }
+      // 绘制小怪武器（fx 面向，swing 挥砍进度 0~1）
+      function drawMobWeapon(x, feet, fx, walk, swing, type) {
+        battleContext.save();
+        battleContext.translate(x - 6 * fx, feet - 30);
+        battleContext.rotate(fx * (0.4 + walk * .04 - swing * 0.9));
+        battleContext.lineCap = "round";
+        switch (type) {
+          case "qiang": {   // 长枪：长杆 + 菱形枪尖
+            battleContext.strokeStyle = "#7a5a32"; battleContext.lineWidth = 3;
+            battleContext.beginPath(); battleContext.moveTo(-4 * fx, 2); battleContext.lineTo(18 * fx, -22); battleContext.stroke();
+            battleContext.fillStyle = "#e8e8e0";
+            battleContext.beginPath(); battleContext.moveTo(18 * fx, -22); battleContext.lineTo(24 * fx, -20); battleContext.lineTo(19 * fx, -14); battleContext.closePath(); battleContext.fill();
+            break;
+          }
+          case "ji": {      // 戟：长杆 + 月牙刃横枝
+            battleContext.strokeStyle = "#6a4a2a"; battleContext.lineWidth = 3;
+            battleContext.beginPath(); battleContext.moveTo(-4 * fx, 2); battleContext.lineTo(16 * fx, -20); battleContext.stroke();
+            battleContext.fillStyle = "#e8e8e0";
+            battleContext.beginPath(); battleContext.moveTo(16 * fx, -20); battleContext.lineTo(22 * fx, -18); battleContext.lineTo(17 * fx, -12); battleContext.closePath(); battleContext.fill();
+            battleContext.strokeStyle = "#e8e8e0"; battleContext.lineWidth = 2;
+            battleContext.beginPath(); battleContext.moveTo(10 * fx, -13); battleContext.lineTo(14 * fx, -22); battleContext.stroke();
+            break;
+          }
+          case "dun": {     // 刀盾：左手小圆盾 + 右手刀
+            battleContext.fillStyle = "#7a4a2a";
+            battleContext.beginPath(); battleContext.arc(-6 * fx, -6, 7, 0, Math.PI * 2); battleContext.fill();
+            battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 1.5; battleContext.stroke();
+            battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 3;
+            battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(10 * fx, -14); battleContext.stroke();
+            battleContext.fillStyle = "#e8e8e0";
+            battleContext.beginPath(); battleContext.moveTo(10 * fx, -14); battleContext.lineTo(16 * fx, -10); battleContext.lineTo(11 * fx, -5); battleContext.closePath(); battleContext.fill();
+            break;
+          }
+          case "gun": {     // 骨棒：白色粗短棒
+            battleContext.strokeStyle = "#d8d0c0"; battleContext.lineWidth = 4;
+            battleContext.beginPath(); battleContext.moveTo(-2 * fx, 2); battleContext.lineTo(12 * fx, -18); battleContext.stroke();
+            battleContext.fillStyle = "#d8d0c0";
+            battleContext.beginPath(); battleContext.arc(12 * fx, -18, 3, 0, Math.PI * 2); battleContext.fill();
+            break;
+          }
+          case "chazi": {   // 钢叉：三股叉
+            battleContext.strokeStyle = "#7a5a32"; battleContext.lineWidth = 3;
+            battleContext.beginPath(); battleContext.moveTo(-4 * fx, 2); battleContext.lineTo(12 * fx, -16); battleContext.stroke();
+            battleContext.strokeStyle = "#e8e8e0"; battleContext.lineWidth = 2;
+            battleContext.beginPath(); battleContext.moveTo(12 * fx, -16); battleContext.lineTo(16 * fx, -22); battleContext.stroke();
+            battleContext.beginPath(); battleContext.moveTo(12 * fx, -16); battleContext.lineTo(19 * fx, -16); battleContext.stroke();
+            battleContext.beginPath(); battleContext.moveTo(12 * fx, -16); battleContext.lineTo(16 * fx, -10); battleContext.stroke();
+            break;
+          }
+          case "langya": {  // 狼牙棒：粗棒 + 尖刺
+            battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 4;
+            battleContext.beginPath(); battleContext.moveTo(-3 * fx, 2); battleContext.lineTo(12 * fx, -18); battleContext.stroke();
+            battleContext.fillStyle = "#8a5a2a";
+            battleContext.beginPath(); battleContext.arc(13 * fx, -19, 4, 0, Math.PI * 2); battleContext.fill();
+            battleContext.strokeStyle = "#e8e8e0"; battleContext.lineWidth = 1.5;
+            for (let k = 0; k < 5; k++) {
+              const a = Math.PI * 2 * k / 5 + 0.5;
+              battleContext.beginPath(); battleContext.moveTo(13 * fx + Math.cos(a) * 4, -19 + Math.sin(a) * 4); battleContext.lineTo(13 * fx + Math.cos(a) * 7, -19 + Math.sin(a) * 7); battleContext.stroke();
+            }
+            break;
+          }
+          default: {        // 短刀（斧头状）
+            battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 3;
+            battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(10 * fx, -14); battleContext.stroke();
+            battleContext.fillStyle = "#e8e8e0";
+            battleContext.beginPath(); battleContext.moveTo(10 * fx, -14); battleContext.lineTo(16 * fx, -10); battleContext.lineTo(11 * fx, -5); battleContext.closePath(); battleContext.fill();
+          }
+        }
+        battleContext.restore();
+      }
+
+      function drawMob(m) {
+        const x = m.x, feet = m.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2;
+        const walk = Math.sin(battle.elapsed * 8 + m.x) * 2;
+        const fx = battle.player.x > m.x ? 1 : -1;  // 面向玩家
+        const id = battle.scenarioId;
+        const isChangban = id === "changban";
+        const isHulaoguan = id === "hulaoguan";
+        const isXiyou = id === "danao" || id === "baigujing" || id === "huoyanshan" || id === "shituoling";
+
+        // 影子
+        battleContext.fillStyle = "rgba(24,37,30,.22)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 3, 14, 4, 0, 0, Math.PI * 2); battleContext.fill();
+
+        // 西游小怪：天兵天将（银甲）或妖怪（青面獠牙）
+        if (isXiyou) {
+          // 天兵/妖兵（青面小妖）
+          const isTianbing = id === "danao";
+          battleContext.fillStyle = isTianbing ? "#5a6a7a" : "#4a5a4a";
+          battleContext.beginPath(); battleContext.roundRect(x - 12, feet - 34, 24, 34, 6); battleContext.fill();
+          battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+          // 甲片
+          battleContext.fillStyle = isTianbing ? "#8a9aac" : "#6a7a5a";
+          battleContext.fillRect(x - 10, feet - 30, 20, 12);
+          battleContext.strokeStyle = "#18251e"; battleContext.strokeRect(x - 10, feet - 30, 20, 12);
+          // 妖怪头（青面 + 獠牙）或天兵头（银盔）
+          battleContext.fillStyle = isTianbing ? "#c9b8a0" : "#6a8a5a";
+          battleContext.beginPath(); battleContext.arc(x + fx * 1, feet - 42, 10, 0, Math.PI * 2); battleContext.fill();
+          battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+          if (isTianbing) {
+            // 银盔
+            battleContext.fillStyle = "#8a9aac";
+            battleContext.beginPath(); battleContext.arc(x + fx * 1, feet - 43, 10, Math.PI, 0); battleContext.fill();
+          } else {
+            // 妖怪獠牙
+            battleContext.fillStyle = "#e8e8e0";
+            battleContext.beginPath(); battleContext.moveTo(x + fx * 6, feet - 36); battleContext.lineTo(x + fx * 9, feet - 33); battleContext.lineTo(x + fx * 6, feet - 32); battleContext.closePath(); battleContext.fill();
+          }
+          battleContext.fillStyle = "#18251e";
+          battleContext.fillRect(x + fx * 3, feet - 44, 2, 2);
+          // 武器（按关卡差异化：天兵长枪 / 小妖棍叉狼牙棒）
+          let swingX = 0;
+          if (m.attacking > 0) swingX = Math.sin((0.25 - m.attacking) / 0.25 * Math.PI);
+          drawMobWeapon(x, feet, fx, walk, swingX, mobWeaponType(id));
+          battleContext.fillStyle = isTianbing ? "#4a5a6a" : "#3a4a3a";
+          battleContext.fillRect(x - 9, feet - 10 + walk, 8, 10); battleContext.fillRect(x + 1, feet - 10 - walk, 8, 10);
+          // 血条
+          const pctX = Math.max(0, m.hp / m.maxHp);
+          battleContext.fillStyle = "rgba(24,37,30,.6)"; battleContext.fillRect(x - 16, feet - 62, 32, 4);
+          battleContext.fillStyle = "#ff7862"; battleContext.fillRect(x - 16, feet - 62, 32 * pctX, 4);
+          battleContext.restore();
+          return;
+        }
+
+        // 士卒身体（布衣 + 皮甲）；曹军蓝黑、西凉铁骑暗红铁灰、其余棕色
+        const bodyColor = isHulaoguan ? "#5a3a30" : isChangban ? "#4a5560" : "#7a6a4a";
+        const armorColor = isHulaoguan ? "#6a4a3a" : isChangban ? "#5c6a78" : "#8f6a3f";
+        const headWrap = isHulaoguan ? "#3a2a22" : isChangban ? "#333a44" : "#5c4a2f";
+        battleContext.fillStyle = bodyColor;
+        battleContext.beginPath(); battleContext.roundRect(x - 12, feet - 34, 24, 34, 6); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 皮甲胸甲
+        battleContext.fillStyle = armorColor;
+        battleContext.fillRect(x - 10, feet - 30, 20, 12);
+        battleContext.strokeStyle = "#18251e"; battleContext.fillRect(x - 10, feet - 30, 20, 12);
+        // 头（包着布巾）
+        battleContext.fillStyle = "#c98d5f";
+        battleContext.beginPath(); battleContext.arc(x + fx * 1, feet - 42, 10, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 布巾
+        battleContext.fillStyle = headWrap;
+        battleContext.beginPath(); battleContext.arc(x + fx * 1, feet - 43, 10, Math.PI, 0); battleContext.fill();
+        // 眼睛
+        battleContext.fillStyle = "#18251e";
+        battleContext.fillRect(x + fx * 3, feet - 44, 2, 2);
+
+        // 武器（按关卡差异化：长枪/戟/刀盾/短刀，攻击时带挥砍动画）
+        let swing = 0;
+        if (m.attacking > 0) swing = Math.sin((0.25 - m.attacking) / 0.25 * Math.PI);
+        drawMobWeapon(x, feet, fx, walk, swing, mobWeaponType(id));
+
+        // 腿
+        battleContext.fillStyle = isHulaoguan ? "#3a2a22" : isChangban ? "#333a44" : "#5c4a2f";
+        battleContext.fillRect(x - 9, feet - 10 + walk, 8, 10); battleContext.fillRect(x + 1, feet - 10 - walk, 8, 10);
+
+        // 血条
+        const pct = Math.max(0, m.hp / m.maxHp);
+        battleContext.fillStyle = "rgba(24,37,30,.6)"; battleContext.fillRect(x - 16, feet - 62, 32, 4);
+        battleContext.fillStyle = "#ff7862"; battleContext.fillRect(x - 16, feet - 62, 32 * pct, 4);
+        battleContext.restore();
+      }
+
+      function drawBoss(b) {
+        const id = battle.scenarioId;
+        // 按剧本分发到各具特色的 Boss 绘制（贴合原著，不雷同）
+        if (id === "wusheng") return drawHuaxiong(b);       // 1-1 华雄
+        if (id === "changban") return drawZhanghe(b);       // 1-2 张郃
+        if (id === "hulaoguan") return drawLvbu(b);         // 1-3 吕布
+        if (id === "chibi") return drawCaoCao(b);           // 1-4 曹操
+        if (id === "danao") return drawNezha(b);            // 2-1 哪吒
+        if (id === "baigujing") return drawBaigujing(b);    // 2-2 白骨精
+        if (id === "huoyanshan") return drawNiuMowang(b);   // 2-3 牛魔王
+        if (id === "shituoling") return drawDapeng(b);      // 2-4 大鹏
+        drawWarlordBoss(b);                                  // 兜底
+      }
+
+      // —— Boss 攻击动画：由 b.attacking（前摇计时）驱动 0→1→0 曲线 ——
+      function bossSwing(b) {
+        if (!b || !(b.attacking > 0)) return 0;
+        return Math.sin((1 - b.attacking / BOSS_ATTACK_WINDUP) * Math.PI);
+      }
+
+      // 通用重甲武将（兜底，仍保留旧样式）
+      function drawWarlordBoss(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4) * 2;
+        const isChangban = battle.scenarioId === "changban";
+        const isLvbu = battle.scenarioId === "hulaoguan";
+
+        if (b.enraged) {
+          const glow = 0.5 + Math.sin(battle.elapsed * 10) * 0.3;
+          battleContext.shadowColor = `rgba(255,60,40,${glow})`;
+          battleContext.shadowBlur = 26;
+          battleContext.strokeStyle = "#ff3c28";
+          battleContext.lineWidth = 3.5;
+          battleContext.beginPath(); battleContext.roundRect(x - 40, feet - 100, 80, 100, 14); battleContext.stroke();
+          battleContext.shadowBlur = 0;
+        }
+        battleContext.fillStyle = "rgba(24,37,30,.3)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 5, 40, 8, 0, 0, Math.PI * 2); battleContext.fill();
+        const capeSway = Math.sin(battle.elapsed * 3) * 5;
+        const capeColor = isLvbu ? "#8a2020" : isChangban ? "#2a3a50" : "#5a3a20";
+        battleContext.fillStyle = capeColor;
+        battleContext.beginPath();
+        battleContext.moveTo(x - 24, feet - 88);
+        battleContext.quadraticCurveTo(x - 44 - capeSway, feet - 60, x - 46 - capeSway, feet - 12);
+        battleContext.lineTo(x + 30 - capeSway, feet - 8);
+        battleContext.quadraticCurveTo(x + 26, feet - 50, x + 20, feet - 84);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+        const bodyColor = isLvbu ? "#7a3a2a" : isChangban ? "#3a4656" : "#4a2f1d";
+        const bodyHi = isLvbu ? "#a04a34" : isChangban ? "#4e5c70" : "#6a4528";
+        const bodyLo = isLvbu ? "#5a2a1a" : isChangban ? "#28303e" : "#38220f";
+        const bodyGradB = battleContext.createLinearGradient(0, feet - 96, 0, feet);
+        bodyGradB.addColorStop(0, bodyHi); bodyGradB.addColorStop(.5, bodyColor); bodyGradB.addColorStop(1, bodyLo);
+        battleContext.fillStyle = bodyGradB;
+        battleContext.beginPath(); battleContext.roundRect(x - 38, feet - 96, 76, 96, 14); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          const yy = feet - 86 + i * 18;
+          battleContext.beginPath(); battleContext.moveTo(x - 34, yy); battleContext.lineTo(x + 34, yy); battleContext.stroke();
+        }
+        const mirrorC = isLvbu ? "#f0d868" : isChangban ? "#c4d6e4" : "#e8c868";
+        const mirrorM = isLvbu ? "#e8c84a" : isChangban ? "#9fb4c8" : "#d7b45a";
+        const mirrorGradB = battleContext.createRadialGradient(x - 3, feet - 72, 2, x, feet - 68, 12);
+        mirrorGradB.addColorStop(0, mirrorC); mirrorGradB.addColorStop(.6, mirrorM); mirrorGradB.addColorStop(1, "#7a5a1a");
+        battleContext.fillStyle = mirrorGradB;
+        battleContext.beginPath(); battleContext.arc(x, feet - 68, 11, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.beginPath(); battleContext.arc(x, feet - 68, 11, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.fillStyle = "rgba(255,255,255,.65)";
+        battleContext.beginPath(); battleContext.arc(x - 3, feet - 72, 2.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = isLvbu ? "#c98d5f" : isChangban ? "#8a94a4" : "#8f4a3c";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 112 + idleBob, 20, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = isLvbu ? "#5a2a1a" : isChangban ? "#2e3440" : "#2a2a2a";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 114 + idleBob, 22, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        if (isLvbu) {
+          battleContext.strokeStyle = "#e04838"; battleContext.lineWidth = 3;
+          battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 2, feet - 132 + idleBob); battleContext.quadraticCurveTo(x + fx * 2 - 12, feet - 146, x + fx * 2 - 18, feet - 142); battleContext.stroke();
+          battleContext.beginPath(); battleContext.moveTo(x + fx * 2 + 2, feet - 132 + idleBob); battleContext.quadraticCurveTo(x + fx * 2 + 12, feet - 146, x + fx * 2 + 18, feet - 142); battleContext.stroke();
+          battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 3, feet - 130 + idleBob); battleContext.lineTo(x + fx * 2, feet - 136 + idleBob); battleContext.lineTo(x + fx * 2 + 3, feet - 130 + idleBob); battleContext.closePath(); battleContext.fill();
+        } else {
+          battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 3, feet - 130 + idleBob); battleContext.lineTo(x + fx * 2, feet - 140 + idleBob); battleContext.lineTo(x + fx * 2 + 3, feet - 130 + idleBob); battleContext.closePath(); battleContext.fill();
+        }
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.fillRect(x + fx * 2 + 2, feet - 116 + idleBob, 4, 4); battleContext.fillRect(x + fx * 2 - 10, feet - 116 + idleBob, 4, 4);
+        battleContext.fillStyle = "#18251e";
+        battleContext.fillRect(x + fx * 2 + 3, feet - 115 + idleBob, 2, 2); battleContext.fillRect(x + fx * 2 - 9, feet - 115 + idleBob, 2, 2);
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2, feet - 98); battleContext.quadraticCurveTo(x + fx * 2 - 3, feet - 90, x + fx * 2 - 6, feet - 84); battleContext.stroke();
+        battleContext.save();
+        battleContext.translate(x - 14 * fx, feet - 60);
+        let bossSw = bossSwing(b);
+        battleContext.rotate(fx * (0.5 + idleBob * .006 - bossSw * 1.1));
+        if (isLvbu) {
+          battleContext.strokeStyle = "#8a3a20"; battleContext.lineWidth = 5;
+          battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-12 * fx, -48); battleContext.stroke();
+          battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.moveTo(-1 * fx, -2); battleContext.lineTo(-11 * fx, -46); battleContext.stroke();
+          battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.moveTo(-12 * fx, -48); battleContext.lineTo(-20 * fx, -50); battleContext.lineTo(-12 * fx, -38); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+          battleContext.fillStyle = "#e8e8e0";
+          battleContext.beginPath(); battleContext.moveTo(-10 * fx, -44); battleContext.quadraticCurveTo(-16 * fx, -40, -10 * fx, -34); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+          battleContext.fillStyle = "#c0392b";
+          battleContext.beginPath(); battleContext.arc(-12 * fx, -40, 3, 0, Math.PI * 2); battleContext.fill();
+        } else if (isChangban) {
+          battleContext.strokeStyle = "#9aa2a8"; battleContext.lineWidth = 5;
+          battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-10 * fx, -44); battleContext.stroke();
+          battleContext.strokeStyle = "#c8d0d8"; battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.moveTo(-1 * fx, -2); battleContext.lineTo(-9 * fx, -42); battleContext.stroke();
+          battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.moveTo(-10 * fx, -44); battleContext.lineTo(-18 * fx, -46); battleContext.lineTo(-10 * fx, -34); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+          battleContext.fillStyle = "#c0392b";
+          battleContext.beginPath(); battleContext.arc(-10 * fx, -38, 3, 0, Math.PI * 2); battleContext.fill();
+        } else {
+          battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 5;
+          battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-8 * fx, -34); battleContext.stroke();
+          battleContext.fillStyle = "#c9c9c0"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.moveTo(-8 * fx, -34); battleContext.lineTo(-20 * fx, -26); battleContext.quadraticCurveTo(-26 * fx, -20, -22 * fx, -14); battleContext.lineTo(-10 * fx, -20); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        }
+        battleContext.restore();
+        battleContext.fillStyle = "#18251e";
+        battleContext.fillRect(x - 30, feet - 14, 26, 14); battleContext.fillRect(x + 4, feet - 14, 26, 14);
+        const pct = Math.max(0, b.hp / b.maxHp);
+        battleContext.fillStyle = "rgba(24,37,30,.75)"; battleContext.fillRect(x - 42, feet - 150, 84, 10);
+        battleContext.fillStyle = "#ff7862"; battleContext.fillRect(x - 42, feet - 150, 84 * pct, 10);
+        battleContext.strokeStyle = "#f0eddf"; battleContext.lineWidth = 1; battleContext.strokeRect(x - 42, feet - 150, 84, 10);
+        battleContext.restore();
+      }
+
+      // —— 华雄（1-1 汜水关）：棕甲大刀，狂暴时攻速大增 ——
+      function drawHuaxiong(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4) * 1.5;
+        const sw = bossSwing(b);
+        const lean = sw * 0.28 * fx;
+
+        if (b.enraged) {
+          const glow = 0.5 + Math.sin(battle.elapsed * 10) * 0.3;
+          battleContext.shadowColor = `rgba(255,60,40,${glow})`; battleContext.shadowBlur = 26;
+          battleContext.strokeStyle = "#ff3c28"; battleContext.lineWidth = 3.5;
+          battleContext.beginPath(); battleContext.roundRect(x - 34, feet - 96, 68, 96, 14); battleContext.stroke();
+          battleContext.shadowBlur = 0;
+        }
+        drawBossShadow(x, feet, 32);
+
+        // 棕披风
+        const capeSway = Math.sin(battle.elapsed * 3) * 4 + sw * 12 * fx;
+        battleContext.fillStyle = "#5a3a20";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 20, feet - 84);
+        battleContext.quadraticCurveTo(x - 40 - capeSway, feet - 56, x - 42 - capeSway, feet - 10);
+        battleContext.lineTo(x + 24 - capeSway * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 24, feet - 48, x + 18, feet - 80);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // 双腿（可动弓步，挥刀时前跨）
+        const lunge = sw * 10;
+        battleContext.fillStyle = "#38220f";
+        limb(x - 8 + lunge * fx, feet - 14, 14, 0.2 * fx, 11, "#38220f");
+        limb(x + 8 - lunge * .5 * fx, feet - 14, 14, -0.2 * fx, 11, "#38220f");
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.roundRect(x - 16 + lunge * fx, feet - 4, 16, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x - 2 - lunge * .5 * fx, feet - 4, 16, 4, 2); battleContext.fill();
+
+        // 棕甲身躯（随躯干前倾，比旧版修长）
+        battleContext.save();
+        battleContext.translate(x, feet - 58);
+        battleContext.rotate(lean);
+        const bodyGrad = battleContext.createLinearGradient(0, -34, 0, 6);
+        bodyGrad.addColorStop(0, "#6a4528"); bodyGrad.addColorStop(.5, "#4a2f1d"); bodyGrad.addColorStop(1, "#38220f");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(-24, -34, 48, 40, 10); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          battleContext.beginPath(); battleContext.moveTo(-20, -28 + i * 12); battleContext.lineTo(20, -28 + i * 12); battleContext.stroke();
+        }
+        // 护心镜
+        const mir = battleContext.createRadialGradient(-2, -8, 2, 0, -6, 9);
+        mir.addColorStop(0, "#e8c868"); mir.addColorStop(.6, "#d7b45a"); mir.addColorStop(1, "#7a5a1a");
+        battleContext.fillStyle = mir;
+        battleContext.beginPath(); battleContext.arc(0, -6, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "rgba(255,255,255,.65)";
+        battleContext.beginPath(); battleContext.arc(-2, -8, 2, 0, Math.PI * 2); battleContext.fill();
+
+        // 持大刀手臂（可动：劈砍）
+        battleContext.save();
+        battleContext.translate(12 * fx, -10);
+        battleContext.rotate((sw * 1.6 - 0.4) * fx);
+        limb(0, 0, 16, 0, 8, "#4a2f1d");
+        battleContext.translate(0, -16);
+        battleContext.rotate(sw * 1.8 * fx);
+        limb(0, 0, 14, 0, 7, "#38220f");
+        battleContext.fillStyle = "#8f4a3c";
+        battleContext.beginPath(); battleContext.arc(0, -14, 4, 0, Math.PI * 2); battleContext.fill();
+        // 大刀
+        battleContext.translate(0, -15);
+        battleContext.rotate(-0.3 * fx);
+        battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 5;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-6 * fx, -30); battleContext.stroke();
+        battleContext.fillStyle = "#c9c9c0"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+        battleContext.beginPath();
+        battleContext.moveTo(-6 * fx, -30); battleContext.lineTo(-18 * fx, -24); battleContext.quadraticCurveTo(-24 * fx, -20, -20 * fx, -14); battleContext.lineTo(-8 * fx, -18);
+        battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 头颅（铁盔 + 怒目，攻击时怒目）
+        const headX = x + fx * 3, headY = feet - 84 + idleBob * .4;
+        battleContext.fillStyle = "#8f4a3c";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 15, 16, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#2a2a2a";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 4, 16, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.moveTo(headX - 2, headY - 18); battleContext.lineTo(headX, headY - 26); battleContext.lineTo(headX + 2, headY - 18); battleContext.closePath(); battleContext.fill();
+        // 怒目
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, sw > 0 ? 4 : 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, 1.5, 0, Math.PI * 2); battleContext.fill();
+        // 胡须
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX, headY + 12); battleContext.quadraticCurveTo(headX - 4, headY + 26, headX - 8, headY + 38); battleContext.stroke();
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 张郃（1-2 长坂坡）：蓝黑甲长枪，骑兵统帅，枪法凌厉 ——
+      function drawZhanghe(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4 + 1) * 1.5;
+        const sw = bossSwing(b);
+        const lean = sw * 0.3 * fx;
+
+        if (b.enraged) {
+          const glow = 0.5 + Math.sin(battle.elapsed * 10) * 0.3;
+          battleContext.shadowColor = `rgba(255,60,40,${glow})`; battleContext.shadowBlur = 26;
+          battleContext.strokeStyle = "#ff3c28"; battleContext.lineWidth = 3.5;
+          battleContext.beginPath(); battleContext.roundRect(x - 34, feet - 96, 68, 96, 14); battleContext.stroke();
+          battleContext.shadowBlur = 0;
+        }
+        drawBossShadow(x, feet, 32);
+
+        // 蓝黑披风
+        const capeSway = Math.sin(battle.elapsed * 3) * 4 + sw * 12 * fx;
+        battleContext.fillStyle = "#2a3a50";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 20, feet - 84);
+        battleContext.quadraticCurveTo(x - 40 - capeSway, feet - 56, x - 42 - capeSway, feet - 10);
+        battleContext.lineTo(x + 24 - capeSway * .5, feet - 6);
+        battleContext.quadraticCurveTo(x + 24, feet - 48, x + 18, feet - 80);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // 双腿（可动弓步）
+        const lunge = sw * 10;
+        battleContext.fillStyle = "#28303e";
+        limb(x - 8 + lunge * fx, feet - 14, 14, 0.2 * fx, 11, "#28303e");
+        limb(x + 8 - lunge * .5 * fx, feet - 14, 14, -0.2 * fx, 11, "#28303e");
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.roundRect(x - 16 + lunge * fx, feet - 4, 16, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x - 2 - lunge * .5 * fx, feet - 4, 16, 4, 2); battleContext.fill();
+
+        // 蓝黑甲身躯
+        battleContext.save();
+        battleContext.translate(x, feet - 58);
+        battleContext.rotate(lean);
+        const bodyGrad = battleContext.createLinearGradient(0, -34, 0, 6);
+        bodyGrad.addColorStop(0, "#4e5c70"); bodyGrad.addColorStop(.5, "#3a4656"); bodyGrad.addColorStop(1, "#28303e");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(-24, -34, 48, 40, 10); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          battleContext.beginPath(); battleContext.moveTo(-20, -28 + i * 12); battleContext.lineTo(20, -28 + i * 12); battleContext.stroke();
+        }
+        const mir = battleContext.createRadialGradient(-2, -8, 2, 0, -6, 9);
+        mir.addColorStop(0, "#c4d6e4"); mir.addColorStop(.6, "#9fb4c8"); mir.addColorStop(1, "#4a5a6a");
+        battleContext.fillStyle = mir;
+        battleContext.beginPath(); battleContext.arc(0, -6, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "rgba(255,255,255,.7)";
+        battleContext.beginPath(); battleContext.arc(-2, -8, 2, 0, Math.PI * 2); battleContext.fill();
+
+        // 持长枪手臂（可动：突刺）
+        battleContext.save();
+        battleContext.translate(12 * fx, -10);
+        battleContext.rotate((sw * 1.2 - 0.3) * fx);
+        limb(0, 0, 16, 0, 8, "#3a4656");
+        battleContext.translate(0, -16);
+        battleContext.rotate(sw * 1.2 * fx);
+        limb(0, 0, 14, 0, 7, "#28303e");
+        battleContext.fillStyle = "#8a94a4";
+        battleContext.beginPath(); battleContext.arc(0, -14, 4, 0, Math.PI * 2); battleContext.fill();
+        // 长枪
+        battleContext.translate(0, -15);
+        battleContext.rotate(-0.15 * fx);
+        battleContext.strokeStyle = "#9aa2a8"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-8 * fx, -36); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+        battleContext.beginPath();
+        battleContext.moveTo(-8 * fx, -36); battleContext.lineTo(-16 * fx, -38); battleContext.lineTo(-8 * fx, -28); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.arc(-8 * fx, -32, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 头颅（铁盔 + 怒目）
+        const headX = x + fx * 3, headY = feet - 84 + idleBob * .4;
+        battleContext.fillStyle = "#8a94a4";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 15, 16, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#2e3440";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 4, 16, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.moveTo(headX - 2, headY - 18); battleContext.lineTo(headX, headY - 26); battleContext.lineTo(headX + 2, headY - 18); battleContext.closePath(); battleContext.fill();
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, sw > 0 ? 4 : 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, 1.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX, headY + 12); battleContext.quadraticCurveTo(headX - 4, headY + 26, headX - 8, headY + 38); battleContext.stroke();
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 吕布（1-3 虎牢关）：赤金甲方天画戟，人中吕布，无双飞将 ——
+      function drawLvbu(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4 + 2) * 1.5;
+        const sw = bossSwing(b);
+        const lean = sw * 0.32 * fx;
+
+        if (b.enraged) {
+          const glow = 0.5 + Math.sin(battle.elapsed * 10) * 0.3;
+          battleContext.shadowColor = `rgba(255,60,40,${glow})`; battleContext.shadowBlur = 30;
+          battleContext.strokeStyle = "#ff3c28"; battleContext.lineWidth = 4;
+          battleContext.beginPath(); battleContext.roundRect(x - 36, feet - 100, 72, 100, 14); battleContext.stroke();
+          battleContext.shadowBlur = 0;
+        }
+        drawBossShadow(x, feet, 34);
+
+        // 赤红披风
+        const capeSway = Math.sin(battle.elapsed * 3) * 5 + sw * 14 * fx;
+        battleContext.fillStyle = "#8a2020";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 20, feet - 86);
+        battleContext.quadraticCurveTo(x - 42 - capeSway, feet - 58, x - 44 - capeSway, feet - 12);
+        battleContext.lineTo(x + 26 - capeSway * .5, feet - 8);
+        battleContext.quadraticCurveTo(x + 26, feet - 50, x + 19, feet - 82);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5; battleContext.stroke();
+
+        // 双腿（可动弓步）
+        const lunge = sw * 11;
+        battleContext.fillStyle = "#5a2a1a";
+        limb(x - 8 + lunge * fx, feet - 14, 14, 0.2 * fx, 11, "#5a2a1a");
+        limb(x + 8 - lunge * .5 * fx, feet - 14, 14, -0.2 * fx, 11, "#5a2a1a");
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.roundRect(x - 16 + lunge * fx, feet - 4, 16, 4, 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.roundRect(x - 2 - lunge * .5 * fx, feet - 4, 16, 4, 2); battleContext.fill();
+
+        // 赤金甲身躯
+        battleContext.save();
+        battleContext.translate(x, feet - 58);
+        battleContext.rotate(lean);
+        const bodyGrad = battleContext.createLinearGradient(0, -34, 0, 6);
+        bodyGrad.addColorStop(0, "#a04a34"); bodyGrad.addColorStop(.5, "#7a3a2a"); bodyGrad.addColorStop(1, "#5a2a1a");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(-24, -34, 48, 40, 10); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          battleContext.beginPath(); battleContext.moveTo(-20, -28 + i * 12); battleContext.lineTo(20, -28 + i * 12); battleContext.stroke();
+        }
+        const mir = battleContext.createRadialGradient(-2, -8, 2, 0, -6, 9);
+        mir.addColorStop(0, "#f0d868"); mir.addColorStop(.6, "#e8c84a"); mir.addColorStop(1, "#7a5a1a");
+        battleContext.fillStyle = mir;
+        battleContext.beginPath(); battleContext.arc(0, -6, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "rgba(255,255,255,.7)";
+        battleContext.beginPath(); battleContext.arc(-2, -8, 2, 0, Math.PI * 2); battleContext.fill();
+
+        // 持方天画戟手臂（可动：劈砍）
+        battleContext.save();
+        battleContext.translate(12 * fx, -10);
+        battleContext.rotate((sw * 1.7 - 0.4) * fx);
+        limb(0, 0, 16, 0, 8, "#7a3a2a");
+        battleContext.translate(0, -16);
+        battleContext.rotate(sw * 1.9 * fx);
+        limb(0, 0, 14, 0, 7, "#5a2a1a");
+        battleContext.fillStyle = "#c98d5f";
+        battleContext.beginPath(); battleContext.arc(0, -14, 4, 0, Math.PI * 2); battleContext.fill();
+        // 方天画戟
+        battleContext.translate(0, -15);
+        battleContext.rotate(-0.3 * fx);
+        battleContext.strokeStyle = "#8a3a20"; battleContext.lineWidth = 5;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(-10 * fx, -40); battleContext.stroke();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(-1 * fx, -2); battleContext.lineTo(-9 * fx, -38); battleContext.stroke();
+        battleContext.fillStyle = "#eef2f4"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(-10 * fx, -40); battleContext.lineTo(-18 * fx, -42); battleContext.lineTo(-10 * fx, -32); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#e8e8e0";
+        battleContext.beginPath(); battleContext.moveTo(-8 * fx, -36); battleContext.quadraticCurveTo(-14 * fx, -33, -8 * fx, -28); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.arc(-10 * fx, -33, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+        battleContext.restore();
+
+        // 头颅（铁盔 + 双雉翎 + 怒目）
+        const headX = x + fx * 3, headY = feet - 84 + idleBob * .4;
+        battleContext.fillStyle = "#c98d5f";
+        battleContext.beginPath(); battleContext.ellipse(headX, headY, 15, 16, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        battleContext.fillStyle = "#5a2a1a";
+        battleContext.beginPath(); battleContext.arc(headX, headY - 4, 16, Math.PI, 0); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 双雉翎（长翎，攻击时甩动）
+        battleContext.strokeStyle = "#e04838"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX - 2, headY - 16); battleContext.quadraticCurveTo(headX - 12, headY - 30 + sw * 4, headX - 18, headY - 26); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(headX + 2, headY - 16); battleContext.quadraticCurveTo(headX + 12, headY - 30 + sw * 4, headX + 18, headY - 26); battleContext.stroke();
+        battleContext.fillStyle = "#c0392b";
+        battleContext.beginPath(); battleContext.moveTo(headX - 3, headY - 14); battleContext.lineTo(headX, headY - 20); battleContext.lineTo(headX + 3, headY - 14); battleContext.closePath(); battleContext.fill();
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, sw > 0 ? 4 : 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(headX + 4, headY - 2, 1.5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(headX, headY + 12); battleContext.quadraticCurveTo(headX - 4, headY + 26, headX - 8, headY + 38); battleContext.stroke();
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 通用 Boss 血条（供新 Boss 复用）——
+      function drawBossHpBar(x, feet, hp, maxHp) {
+        const pct = Math.max(0, hp / maxHp);
+        battleContext.fillStyle = "rgba(24,37,30,.75)"; battleContext.fillRect(x - 42, feet - 150, 84, 10);
+        battleContext.fillStyle = "#ff7862"; battleContext.fillRect(x - 42, feet - 150, 84 * pct, 10);
+        battleContext.strokeStyle = "#f0eddf"; battleContext.lineWidth = 1; battleContext.strokeRect(x - 42, feet - 150, 84, 10);
+      }
+      function drawBossGlow(b, x, feet, w, h) {
+        if (!b.enraged) return;
+        const glow = 0.5 + Math.sin(battle.elapsed * 10) * 0.3;
+        battleContext.shadowColor = `rgba(255,60,40,${glow})`;
+        battleContext.shadowBlur = 26;
+        battleContext.strokeStyle = "#ff3c28";
+        battleContext.lineWidth = 3.5;
+        battleContext.beginPath(); battleContext.roundRect(x - w / 2, feet - h, w, h, 14); battleContext.stroke();
+        battleContext.shadowBlur = 0;
+      }
+      function drawBossShadow(x, feet, rx) {
+        battleContext.fillStyle = "rgba(24,37,30,.3)";
+        battleContext.beginPath(); battleContext.ellipse(x, feet + 5, rx, 8, 0, 0, Math.PI * 2); battleContext.fill();
+      }
+
+      // —— 哪吒（大闹天宫）：少年莲花化身，三头六臂，脚踏风火轮，手持乾坤圈 ——
+      function drawNezha(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 2.5;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 5) * 2;
+        const sw = bossSwing(b);
+        const lean = sw * 0.22 * fx;
+        drawBossGlow(b, x, feet, 84, 104);
+        drawBossShadow(x, feet, 36);
+
+        // 混天绫（红色飘带，环绕周身，攻击时大幅甩动）
+        const sway = Math.sin(battle.elapsed * 4) * 6 + sw * 16 * fx;
+        battleContext.strokeStyle = "#e03a2e"; battleContext.lineWidth = 5; battleContext.lineCap = "round";
+        battleContext.beginPath(); battleContext.moveTo(x - 20, feet - 60);
+        battleContext.quadraticCurveTo(x - 48 - sway, feet - 40, x - 40 - sway, feet - 8);
+        battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 20, feet - 60);
+        battleContext.quadraticCurveTo(x + 46 + sway, feet - 44, x + 40 + sway, feet - 10);
+        battleContext.stroke();
+        battleContext.lineCap = "round";
+
+        // 莲花裙（下身，红白莲瓣）
+        battleContext.fillStyle = "#d84a3a";
+        battleContext.beginPath(); battleContext.moveTo(x - 20, feet - 58);
+        battleContext.quadraticCurveTo(x - 24, feet - 16, x - 18, feet - 2);
+        battleContext.lineTo(x + 18, feet - 2);
+        battleContext.quadraticCurveTo(x + 24, feet - 16, x + 20, feet - 58);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 莲瓣纹
+        battleContext.fillStyle = "#f0c8c0";
+        for (let i = -1; i <= 1; i++) {
+          battleContext.beginPath(); battleContext.arc(x + i * 12, feet - 40, 6, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        // 上身（肚兜式战衣，红肚兜 + 金色边）
+        const bodyGrad = battleContext.createLinearGradient(0, feet - 78, 0, feet - 50);
+        bodyGrad.addColorStop(0, "#f0a8a0"); bodyGrad.addColorStop(1, "#d84a3a");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(x - 17, feet - 74, 34, 26, 8); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 金项圈
+        battleContext.fillStyle = "#f0d868";
+        battleContext.beginPath(); battleContext.roundRect(x - 8, feet - 76, 16, 4, 2); battleContext.fill();
+
+        // 三个头（三头六臂：主头 + 左右两个侧头）
+        const heads = [-16, 0, 16];
+        for (let i = 0; i < 3; i++) {
+          const hx = x + heads[i];
+          const hy = feet - 92 + idleBob + (i === 0 ? 0 : 3);
+          // 脸
+          battleContext.fillStyle = "#f5d0a8";
+          battleContext.beginPath(); battleContext.arc(hx + fx * 2, hy, 10, 0, Math.PI * 2); battleContext.fill();
+          battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+          // 发髻（双抓髻）
+          battleContext.fillStyle = "#2a1a10";
+          battleContext.beginPath(); battleContext.arc(hx + fx * 2 - 6, hy - 9, 4, 0, Math.PI * 2); battleContext.fill();
+          battleContext.beginPath(); battleContext.arc(hx + fx * 2 + 6, hy - 9, 4, 0, Math.PI * 2); battleContext.fill();
+          // 眼
+          battleContext.fillStyle = "#18251e";
+          battleContext.fillRect(hx + fx * 2 + 2, hy - 2, 3, 3); battleContext.fillRect(hx + fx * 2 - 6, hy - 2, 3, 3);
+          // 额头红点（莲花印记）
+          battleContext.fillStyle = "#e03a2e";
+          battleContext.beginPath(); battleContext.arc(hx + fx * 2, hy - 6, 2, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        // 六臂（持枪、乾坤圈、混天绫等）
+        battleContext.strokeStyle = "#f5d0a8"; battleContext.lineWidth = 5;
+        for (let i = -2; i <= 2; i++) {
+          if (i === 0) continue;
+          battleContext.beginPath(); battleContext.moveTo(x + i * 8, feet - 68);
+          battleContext.lineTo(x + i * 22, feet - 44); battleContext.stroke();
+        }
+        // 火尖枪（右手主臂，攻击时突刺）
+        battleContext.save();
+        battleContext.translate(x + 8 * fx, feet - 66);
+        battleContext.rotate(fx * (0.8 - sw * 1.3));
+        battleContext.strokeStyle = "#5c3a21"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(0, -40); battleContext.stroke();
+        battleContext.fillStyle = "#e8e8e0"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(0, -40); battleContext.lineTo(-4, -50); battleContext.lineTo(0, -46); battleContext.lineTo(4, -50); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 枪头红缨
+        battleContext.fillStyle = "#e03a2e";
+        battleContext.beginPath(); battleContext.arc(0, -42, 3, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+        // 乾坤圈（金色圆环，左手，攻击时前掷）
+        battleContext.fillStyle = "#f0d868"; battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 3;
+        battleContext.save();
+        battleContext.translate(x - 20 * fx - sw * 8 * fx, feet - 46);
+        battleContext.beginPath(); battleContext.arc(0, 0, 9, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.restore();
+
+        // 风火轮（脚下两团火焰轮）
+        for (const s of [-1, 1]) {
+          const wx = x + s * 18, wy = feet - 4;
+          battleContext.fillStyle = "#ff7840";
+          battleContext.beginPath(); battleContext.ellipse(wx, wy, 12, 5, 0, 0, Math.PI * 2); battleContext.fill();
+          battleContext.fillStyle = "#ffd060";
+          battleContext.beginPath(); battleContext.ellipse(wx, wy - 2, 8, 3, 0, 0, Math.PI * 2); battleContext.fill();
+          // 火焰尖
+          battleContext.fillStyle = "#ff9040";
+          battleContext.beginPath(); battleContext.moveTo(wx - 8, wy - 4); battleContext.lineTo(wx - 13, wy - 12); battleContext.lineTo(wx - 4, wy - 5); battleContext.closePath(); battleContext.fill();
+          battleContext.beginPath(); battleContext.moveTo(wx + 8, wy - 4); battleContext.lineTo(wx + 13, wy - 12); battleContext.lineTo(wx + 4, wy - 5); battleContext.closePath(); battleContext.fill();
+        }
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 曹操（赤壁）：一代枭雄，华服锦袍 + 倚天剑，头戴远游冠 ——
+      function drawCaoCao(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4) * 2;
+        const sw = bossSwing(b);
+        const lean = sw * 0.2 * fx;
+        drawBossGlow(b, x, feet, 80, 100);
+        drawBossShadow(x, feet, 38);
+
+        // 紫黑锦袍（长袍拖地，绣金边）
+        const robeSway = Math.sin(battle.elapsed * 3) * 5 + sw * 10 * fx;
+        battleContext.fillStyle = "#2a2a3a";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 30, feet - 80);
+        battleContext.quadraticCurveTo(x - 40 - robeSway, feet - 30, x - 36, feet - 4);
+        battleContext.lineTo(x + 36, feet - 4);
+        battleContext.quadraticCurveTo(x + 40 + robeSway, feet - 30, x + 30, feet - 80);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 金边云纹
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(x - 28, feet - 60); battleContext.quadraticCurveTo(x, feet - 50, x + 28, feet - 60); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x - 32, feet - 30); battleContext.quadraticCurveTo(x, feet - 22, x + 32, feet - 30); battleContext.stroke();
+
+        // 上身锦袍（暗紫 + 金边，随躯干前倾）
+        battleContext.save();
+        battleContext.translate(x, feet - 66);
+        battleContext.rotate(lean);
+        const bodyGrad = battleContext.createLinearGradient(0, -26, 0, 6);
+        bodyGrad.addColorStop(0, "#3a3a50"); bodyGrad.addColorStop(1, "#2a2a3a");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(-28, -24, 56, 32, 8); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2; battleContext.stroke();
+        // 护心镜（铜镜）
+        const mir = battleContext.createRadialGradient(-2, -12, 1, 0, -8, 8);
+        mir.addColorStop(0, "#f0d868"); mir.addColorStop(1, "#c8a23a");
+        battleContext.fillStyle = mir;
+        battleContext.beginPath(); battleContext.arc(0, -8, 8, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#8a6a1a"; battleContext.stroke();
+        battleContext.restore();
+
+        // 远游冠（高冠，枭雄标志）
+        battleContext.fillStyle = "#1a1a24";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 100 + idleBob, 16, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 冠（高高耸立的进贤冠）
+        battleContext.fillStyle = "#2a2a3a";
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 10, feet - 108 + idleBob); battleContext.lineTo(x + fx * 2, feet - 132 + idleBob); battleContext.lineTo(x + fx * 2 + 10, feet - 108 + idleBob); battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 1.5; battleContext.stroke();
+        // 长髯（曹操标志性长须，攻击时甩动）
+        battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2, feet - 92); battleContext.quadraticCurveTo(x + fx * 2 - 3, feet - 80 + sw * 4, x + fx * 2 - 6, feet - 68 + sw * 6); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2, feet - 92); battleContext.quadraticCurveTo(x + fx * 2 + 3, feet - 80 + sw * 4, x + fx * 2 + 6, feet - 68 + sw * 6); battleContext.stroke();
+        // 细长枭雄眼（攻击时怒睁）
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.fillRect(x + fx * 2 + 2, feet - 103 + idleBob, 5, sw > 0 ? 3 : 2); battleContext.fillRect(x + fx * 2 - 10, feet - 103 + idleBob, 5, sw > 0 ? 3 : 2);
+        battleContext.fillStyle = "#18251e";
+        battleContext.fillRect(x + fx * 2 + 3, feet - 103 + idleBob, 2, 2); battleContext.fillRect(x + fx * 2 - 9, feet - 103 + idleBob, 2, 2);
+
+        // 倚天剑（挥剑砍击：攻击时从腰间拔出劈下）
+        battleContext.save();
+        battleContext.translate(x + 14 * fx, feet - 58);
+        battleContext.rotate(fx * (0.3 - sw * 1.6));
+        battleContext.fillStyle = "#c8a23a"; battleContext.fillRect(-3, -2, 6, 4);
+        battleContext.strokeStyle = "#c9c9c0"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(0, -4); battleContext.lineTo(0, -40); battleContext.stroke();
+        battleContext.fillStyle = "#e8e8e0"; battleContext.strokeStyle = "#18251e"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(0, -40); battleContext.lineTo(-3, -48); battleContext.lineTo(0, -44); battleContext.lineTo(3, -48); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.restore();
+
+        // 战靴
+        battleContext.fillStyle = "#1a1a24";
+        battleContext.fillRect(x - 24, feet - 12, 22, 12); battleContext.fillRect(x + 2, feet - 12, 22, 12);
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 白骨精（三打白骨精）：骷髅妖姬，白骨嶙峋 + 飘动鬼火 ——
+      function drawBaigujing(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4) * 2;
+        const sw = bossSwing(b);
+        drawBossGlow(b, x, feet, 80, 110);
+        drawBossShadow(x, feet, 36);
+
+        // 阴森鬼火环绕
+        for (let i = 0; i < 4; i++) {
+          const a = battle.elapsed * 3 + i * 1.57;
+          const gx = x + Math.cos(a) * 34, gy = feet - 70 + Math.sin(a) * 30;
+          battleContext.fillStyle = "rgba(160,220,180,.5)";
+          battleContext.beginPath(); battleContext.arc(gx, gy, 4, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        // 白骨裙（由肋骨/骨骼组成的裙摆，白色）
+        battleContext.fillStyle = "#e8e8dc";
+        battleContext.beginPath();
+        battleContext.moveTo(x - 22, feet - 62);
+        battleContext.quadraticCurveTo(x - 26, feet - 20, x - 20, feet - 2);
+        battleContext.lineTo(x + 20, feet - 2);
+        battleContext.quadraticCurveTo(x + 26, feet - 20, x + 22, feet - 62);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#9a9a8c"; battleContext.stroke();
+        // 肋骨纹（横向骨骼线）
+        battleContext.strokeStyle = "#9a9a8c"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const yy = feet - 48 + i * 14;
+          battleContext.beginPath(); battleContext.moveTo(x - 20, yy); battleContext.quadraticCurveTo(x, yy - 4, x + 20, yy); battleContext.stroke();
+        }
+
+        // 上身（森森白骨 + 露出的肋骨）
+        battleContext.fillStyle = "#f0f0e4";
+        battleContext.beginPath(); battleContext.roundRect(x - 20, feet - 76, 40, 28, 8); battleContext.fill();
+        battleContext.strokeStyle = "#9a9a8c"; battleContext.stroke();
+        // 肋骨（中空）
+        battleContext.strokeStyle = "#8a8a7c"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const yy = feet - 70 + i * 7;
+          battleContext.beginPath(); battleContext.arc(x, yy, 12, 0, Math.PI); battleContext.stroke();
+        }
+
+        // 骷髅头（狰狞骷髅）
+        battleContext.fillStyle = "#f0f0e4";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 92 + idleBob, 15, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#9a9a8c"; battleContext.stroke();
+        // 空洞眼眶（发光绿眼）
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 - 6, feet - 94 + idleBob, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 + 6, feet - 94 + idleBob, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#80e0a0";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 - 6, feet - 94 + idleBob, 2, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 + 6, feet - 94 + idleBob, 2, 0, Math.PI * 2); battleContext.fill();
+        // 鼻洞
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 2, feet - 88 + idleBob); battleContext.lineTo(x + fx * 2, feet - 90 + idleBob); battleContext.lineTo(x + fx * 2 + 2, feet - 88 + idleBob); battleContext.closePath(); battleContext.fill();
+        // 獠牙
+        battleContext.fillStyle = "#f0f0e4";
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 6, feet - 82 + idleBob); battleContext.lineTo(x + fx * 2 - 3, feet - 78 + idleBob); battleContext.lineTo(x + fx * 2 - 1, feet - 82 + idleBob); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 + 6, feet - 82 + idleBob); battleContext.lineTo(x + fx * 2 + 3, feet - 78 + idleBob); battleContext.lineTo(x + fx * 2 + 1, feet - 82 + idleBob); battleContext.closePath(); battleContext.fill();
+
+        // 白骨爪（枯瘦长爪，攻击时前抓撕扯）
+        const clawLunge = sw * 14 * fx;
+        battleContext.strokeStyle = "#f0f0e4"; battleContext.lineWidth = 3; battleContext.lineCap = "round";
+        battleContext.beginPath(); battleContext.moveTo(x - 16, feet - 66); battleContext.lineTo(x - 30 - clawLunge, feet - 52); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 16, feet - 66); battleContext.lineTo(x + 30 + clawLunge, feet - 52); battleContext.stroke();
+        // 爪尖（攻击时张开）
+        battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(x - 30 - clawLunge, feet - 52); battleContext.lineTo(x - 36 - clawLunge, feet - 56); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x - 30 - clawLunge, feet - 52); battleContext.lineTo(x - 32 - clawLunge, feet - 48); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 30 + clawLunge, feet - 52); battleContext.lineTo(x + 36 + clawLunge, feet - 56); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + 30 + clawLunge, feet - 52); battleContext.lineTo(x + 32 + clawLunge, feet - 48); battleContext.stroke();
+        battleContext.lineCap = "round";
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 牛魔王（火焰山）：牛首人身，力大无穷，手持混铁棍/芭蕉扇 ——
+      function drawNiuMowang(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 3.5) * 2;
+        const sw = bossSwing(b);
+        const lean = sw * 0.18 * fx;
+        drawBossGlow(b, x, feet, 90, 108);
+        drawBossShadow(x, feet, 42);
+
+        // 兽皮裙（下身）
+        battleContext.fillStyle = "#5a3a20";
+        battleContext.beginPath(); battleContext.moveTo(x - 26, feet - 60);
+        battleContext.quadraticCurveTo(x - 30, feet - 18, x - 24, feet - 2);
+        battleContext.lineTo(x + 24, feet - 2);
+        battleContext.quadraticCurveTo(x + 30, feet - 18, x + 26, feet - 60);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 兽皮纹理
+        battleContext.strokeStyle = "rgba(24,37,30,.4)"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath(); battleContext.moveTo(x - 20, feet - 40); battleContext.lineTo(x + 20, feet - 32); battleContext.stroke();
+
+        // 魁梧牛躯（肌肉虬结，暗褐）
+        const bodyGrad = battleContext.createLinearGradient(0, feet - 96, 0, feet - 56);
+        bodyGrad.addColorStop(0, "#7a4a28"); bodyGrad.addColorStop(.5, "#5a3420"); bodyGrad.addColorStop(1, "#3a2010");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(x - 34, feet - 94, 68, 40, 10); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 肌肉线条
+        battleContext.strokeStyle = "rgba(24,37,30,.5)"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(x - 18, feet - 88); battleContext.quadraticCurveTo(x, feet - 82, x + 18, feet - 88); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x - 22, feet - 72); battleContext.quadraticCurveTo(x, feet - 66, x + 22, feet - 72); battleContext.stroke();
+
+        // 牛头（巨大的牛首 + 双弯角）
+        battleContext.fillStyle = "#6a4428";
+        battleContext.beginPath(); battleContext.ellipse(x + fx * 2, feet - 110 + idleBob, 22, 20, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#18251e"; battleContext.stroke();
+        // 牛鼻（大鼻孔 + 鼻环）
+        battleContext.fillStyle = "#3a2010";
+        battleContext.beginPath(); battleContext.ellipse(x + fx * 2, feet - 104 + idleBob, 8, 5, 0, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 104 + idleBob, 6, 0, Math.PI); battleContext.stroke();
+        // 怒目
+        battleContext.fillStyle = "#f0eddf";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 - 9, feet - 116 + idleBob, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 + 9, feet - 116 + idleBob, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 - 9, feet - 116 + idleBob, 2, 0, Math.PI * 2); battleContext.fill();
+        battleContext.beginPath(); battleContext.arc(x + fx * 2 + 9, feet - 116 + idleBob, 2, 0, Math.PI * 2); battleContext.fill();
+        // 双弯牛角（巨大向上弯曲）
+        battleContext.fillStyle = "#e0d8c0"; battleContext.strokeStyle = "#8a7a5a"; battleContext.lineWidth = 2;
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 - 14, feet - 124 + idleBob);
+        battleContext.quadraticCurveTo(x + fx * 2 - 30, feet - 144, x + fx * 2 - 36, feet - 132);
+        battleContext.quadraticCurveTo(x + fx * 2 - 28, feet - 136, x + fx * 2 - 16, feet - 126); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2 + 14, feet - 124 + idleBob);
+        battleContext.quadraticCurveTo(x + fx * 2 + 30, feet - 144, x + fx * 2 + 36, feet - 132);
+        battleContext.quadraticCurveTo(x + fx * 2 + 28, feet - 136, x + fx * 2 + 16, feet - 126); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+
+        // 混铁棍（粗壮的铁棍，攻击时高高抡起劈下）
+        battleContext.save();
+        battleContext.translate(x + 24 * fx, feet - 58);
+        battleContext.rotate(fx * (0.5 - sw * 1.8));
+        battleContext.strokeStyle = "#3a3a3a"; battleContext.lineWidth = 7;
+        battleContext.beginPath(); battleContext.moveTo(0, 0); battleContext.lineTo(0, -52); battleContext.stroke();
+        battleContext.fillStyle = "#5a5a5a";
+        battleContext.beginPath(); battleContext.arc(0, -52, 6, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+
+        // 粗壮牛腿 + 牛蹄
+        battleContext.fillStyle = "#3a2410";
+        battleContext.fillRect(x - 26, feet - 14, 20, 14); battleContext.fillRect(x + 6, feet - 14, 20, 14);
+        battleContext.fillStyle = "#1a1a10";
+        battleContext.fillRect(x - 28, feet - 4, 24, 4); battleContext.fillRect(x + 4, feet - 4, 24, 4);
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // —— 大鹏金翅雕（狮驼岭）：金色巨鹏，展翅欲飞，金翅遮天 ——
+      function drawDapeng(b) {
+        const x = b.x, feet = b.y;
+        battleContext.save(); battleContext.lineJoin = "round"; battleContext.lineCap = "round"; battleContext.lineWidth = 3;
+        const fx = battle.player.x > b.x ? 1 : -1;
+        const idleBob = Math.sin(battle.elapsed * 4) * 2;
+        const sw = bossSwing(b);
+        drawBossGlow(b, x, feet, 96, 108);
+        drawBossShadow(x, feet, 40);
+
+        // 巨大的金色双翅（展开，金翅遮天；攻击俯冲时大幅扇动）
+        const wingSway = Math.sin(battle.elapsed * 5) * 6 + sw * 20;
+        battleContext.fillStyle = "#e8c84a";
+        battleContext.strokeStyle = "#c8a23a"; battleContext.lineWidth = 2;
+        // 左翅
+        battleContext.beginPath();
+        battleContext.moveTo(x - 12, feet - 76);
+        battleContext.quadraticCurveTo(x - 60 - wingSway, feet - 90, x - 78 - wingSway, feet - 48);
+        battleContext.quadraticCurveTo(x - 50 - wingSway, feet - 40, x - 16, feet - 56);
+        battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 右翅
+        battleContext.beginPath();
+        battleContext.moveTo(x + 12, feet - 76);
+        battleContext.quadraticCurveTo(x + 60 + wingSway, feet - 90, x + 78 + wingSway, feet - 48);
+        battleContext.quadraticCurveTo(x + 50 + wingSway, feet - 40, x + 16, feet - 56);
+        battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 羽毛纹
+        battleContext.strokeStyle = "rgba(160,120,30,.5)"; battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          battleContext.beginPath(); battleContext.moveTo(x - 18, feet - 72 + i * 8); battleContext.lineTo(x - 62 - wingSway, feet - 62 + i * 6); battleContext.stroke();
+          battleContext.beginPath(); battleContext.moveTo(x + 18, feet - 72 + i * 8); battleContext.lineTo(x + 62 + wingSway, feet - 62 + i * 6); battleContext.stroke();
+        }
+
+        // 鹏身（金色羽衣）
+        const bodyGrad = battleContext.createLinearGradient(0, feet - 96, 0, feet - 56);
+        bodyGrad.addColorStop(0, "#f0d868"); bodyGrad.addColorStop(.6, "#e8c84a"); bodyGrad.addColorStop(1, "#c8a23a");
+        battleContext.fillStyle = bodyGrad;
+        battleContext.beginPath(); battleContext.roundRect(x - 24, feet - 92, 48, 40, 10); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.stroke();
+        // 金色羽纹
+        battleContext.strokeStyle = "rgba(160,120,30,.6)"; battleContext.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const yy = feet - 82 + i * 10;
+          battleContext.beginPath(); battleContext.moveTo(x - 20, yy); battleContext.quadraticCurveTo(x, yy - 4, x + 20, yy); battleContext.stroke();
+        }
+
+        // 鹏首（鹰隼般的头 + 金色眼 + 钩喙）
+        battleContext.fillStyle = "#f0d868";
+        battleContext.beginPath(); battleContext.arc(x + fx * 2, feet - 104 + idleBob, 16, 0, Math.PI * 2); battleContext.fill();
+        battleContext.strokeStyle = "#c8a23a"; battleContext.stroke();
+        // 金色锐目
+        battleContext.fillStyle = "#ffd020";
+        battleContext.beginPath(); battleContext.arc(x + fx * 6, feet - 108 + idleBob, 4, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "#18251e";
+        battleContext.beginPath(); battleContext.arc(x + fx * 6, feet - 108 + idleBob, 2, 0, Math.PI * 2); battleContext.fill();
+        // 钩喙（鹰钩鼻，攻击俯冲时前啄）
+        battleContext.fillStyle = "#e0a820"; battleContext.strokeStyle = "#a08020"; battleContext.lineWidth = 1.5;
+        battleContext.beginPath();
+        battleContext.moveTo(x + fx * 10, feet - 100 + idleBob);
+        battleContext.quadraticCurveTo(x + fx * 16 + sw * 4, feet - 98, x + fx * 14 + sw * 4, feet - 92);
+        battleContext.quadraticCurveTo(x + fx * 12, feet - 96, x + fx * 10, feet - 96); battleContext.closePath(); battleContext.fill(); battleContext.stroke();
+        // 头顶翎羽
+        battleContext.strokeStyle = "#e8c84a"; battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.moveTo(x + fx * 2, feet - 118 + idleBob); battleContext.quadraticCurveTo(x + fx * 2 - 4, feet - 130, x + fx * 2 + 2, feet - 136); battleContext.stroke();
+
+        // 鹰爪（双爪）
+        battleContext.fillStyle = "#e0a820";
+        battleContext.beginPath(); battleContext.moveTo(x - 14, feet - 8); battleContext.lineTo(x - 20, feet - 2); battleContext.lineTo(x - 10, feet - 2); battleContext.closePath(); battleContext.fill();
+        battleContext.beginPath(); battleContext.moveTo(x + 6, feet - 8); battleContext.lineTo(x + 0, feet - 2); battleContext.lineTo(x + 10, feet - 2); battleContext.closePath(); battleContext.fill();
+
+        drawBossHpBar(x, feet, b.hp, b.maxHp);
+        battleContext.restore();
+      }
+
+      // 战斗操作绑定
