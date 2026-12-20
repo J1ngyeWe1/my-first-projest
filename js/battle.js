@@ -126,7 +126,7 @@
               hero: "孙悟空", boss: "白骨精",
               meta: ["小怪 ×50", "BOSS 白骨精", "英雄 5500 HP"],
               unlockBy: "danao",
-              heroHp: 5500, bossHp: 30000, bossName: "白骨精",
+              heroHp: 5500, bossHp: 25000, bossName: "白骨精",
               heroAttack: 28, heroCritRate: 0.20, heroCritDamage: 100,
               mobMinHp: 26, mobMaxHp: 38,
               bossDamage: 40, bossCooldown: 0.85, bossSpeed: 92,
@@ -376,7 +376,7 @@
       const CAO_CHAIN_INTERVAL = 4.0;          // 铁索连环小怪召唤间隔
       const CAO_CHAIN_COUNT = 3;               // 每次召唤铁索小怪数量（原 5，减为 3）
       // 白骨精（三打白骨精）：三段变身——每次血量阈值变身回血+换形态
-      const BAI_TRANSFORM_HEAL = 0.35;         // 每次变身回血比例（最大血量）
+      const BAI_TRANSFORM_HEAL = 0.20;         // 每次变身回血比例（最大血量）
       const BAI_TRANSFORMS = 3;                // 变身次数
       // 牛魔王（火焰山）：原著靠蛮力肉搏 + 铁扇扇飞；三昧真火是场景环境（红孩儿）
       const NIU_CHARGE_INTERVAL = 3.0;         // 蛮力冲撞间隔
