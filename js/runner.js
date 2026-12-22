@@ -5,6 +5,8 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
       const MAX_SPEED = 100;
       const HARD_MAX_SPEED = 175;
       const PIXELS_PER_METER = 3.2;
+      const FLIGHT_ALTITUDE = 120;              // 飞行器升空高度（距地面 px）
+      const FLIGHT_LIFT_SPEED = 260;            // 起飞/降落的高度变化速度 px/s
       const canvas = document.getElementById("game-canvas");
       const context = canvas.getContext("2d");
       const battleCanvas = document.getElementById("battle-canvas");
@@ -241,7 +243,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
           playerY: 0, verticalSpeed: 0, duckUntil: 0, obstacles: [], coins: [], particles: [],
           nextObstacle: 0, nextCoin: 280, doubleUntil: 0,
           flightRemaining: 0, flightStoredSpeed: 0, flightCooldownUntil: 0, doubleCooldownUntil: 0,
-          flightActive: false
+          flightActive: false, flightAltitude: 0
         };
         spawnObstacle(true);
         document.getElementById("game-message").classList.remove("show");
@@ -383,7 +385,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
           if (game.playerY <= 0) { game.playerY = 0; game.verticalSpeed = 0; }
         }
         for (const coin of game.coins) {
-          if (!coin.collected && coin.x < 172 && coin.x > 112 && (game.playerY > 8 || game.elapsed < game.duckUntil || coin.y > 280)) {
+          if (!coin.collected && coin.x < 172 && coin.x > 112 && (game.playerY > 8 || game.flightActive || game.elapsed < game.duckUntil || coin.y > 280)) {
             coin.collected = true;
             collectCoin();
           }
@@ -397,6 +399,10 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
         game.particles = game.particles.filter(particle => particle.life > 0);
 
         if (flying) {
+          // 平滑升空：向 FLIGHT_ALTITUDE 抬升
+          if (game.flightAltitude < FLIGHT_ALTITUDE) {
+            game.flightAltitude = Math.min(FLIGHT_ALTITUDE, game.flightAltitude + FLIGHT_LIFT_SPEED * dt);
+          }
           game.flightRemaining -= travel;
           const safeAhead = game.obstacles.every(obstacle => obstacle.x > 140 + 5 * PIXELS_PER_METER || obstacle.x + obstacle.w < 110);
           if (game.flightRemaining <= 0 && safeAhead) {
@@ -405,6 +411,9 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
             game.speed = game.flightStoredSpeed;
             showToast("安全落地，已恢复起飞前速度。");
           }
+        } else if (game.flightAltitude > 0) {
+          // 非飞行时若有残留高度，平滑降回地面
+          game.flightAltitude = Math.max(0, game.flightAltitude - FLIGHT_LIFT_SPEED * dt);
         }
       }
 
@@ -427,14 +436,17 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
         for (let x = -groundShift; x < w; x += 70) context.fillRect(x, ground+22, 24, 2);
         const flying = game.flightActive;
         const ducking = game.elapsed < game.duckUntil;
-        drawDinosaur(145, ground - game.playerY, ducking, flying);
+        const altitude = flying ? game.flightAltitude : 0;
+        drawDinosaur(145, ground - game.playerY - altitude, ducking, flying);
         for (const obstacle of game.obstacles) drawObstacle(obstacle, ground);
         for (const coin of game.coins) if (!coin.collected) drawCoin(coin);
         for (const particle of game.particles) { context.globalAlpha = Math.max(0, particle.life / .45); context.fillStyle = particle.color; context.fillRect(particle.x, particle.y, 4, 4); }
         context.globalAlpha = 1;
         if (flying) {
           context.fillStyle = "rgba(215,243,106,.92)"; context.font = "500 13px 'DM Mono', monospace"; context.fillText(`FLIGHT MODE  ·  ${Math.max(0, game.flightRemaining).toFixed(0)} m`, 22, 30);
-          context.strokeStyle = "rgba(215,243,106,.42)"; context.setLineDash([6, 8]); context.beginPath(); context.moveTo(0, 345); context.lineTo(w, 345); context.stroke(); context.setLineDash([]);
+          // 飞行高度参考线（跟随恐龙当前升空高度）
+          const flightY = ground - game.flightAltitude;
+          context.strokeStyle = "rgba(215,243,106,.42)"; context.setLineDash([6, 8]); context.beginPath(); context.moveTo(0, flightY); context.lineTo(w, flightY); context.stroke(); context.setLineDash([]);
         }
         if (game.elapsed < game.doubleUntil) {
           context.fillStyle = "#ff7862"; context.font = "500 13px 'DM Mono', monospace"; context.fillText(`COINS ×2  ·  ${(game.doubleUntil-game.elapsed).toFixed(1)}s`, 22, flying ? 51 : 30);
@@ -447,7 +459,24 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
         context.lineCap = "round";
         context.lineWidth = 3;
         const stride = game?.running ? Math.sin(game.elapsed * 16) * 5 : 0;
-        if (flying) { context.shadowColor = "rgba(215,243,106,.7)"; context.shadowBlur = 20; }
+        if (flying) {
+          // 飞行姿态：翅膀扇动 + 尾焰，替换原来的"光晕盾"
+          const wingFlap = Math.sin(game.elapsed * 14);
+          const wingAngle = wingFlap * 0.9;
+          context.save();
+          context.translate(x, feet);
+          // 尾焰（向后喷出的火焰粒子流）
+          for (let i = 0; i < 5; i++) {
+            const fx2 = -14 - i * 9;
+            const fy = -18 + Math.sin(game.elapsed * 20 + i * 1.3) * (3 + i);
+            const len = 10 + i * 4;
+            context.globalAlpha = 1 - i * 0.16;
+            context.fillStyle = i < 2 ? "#ff7862" : "#d7f36a";
+            context.beginPath(); context.ellipse(fx2 - len / 2, fy, len, 4 - i * 0.5, 0, 0, Math.PI * 2); context.fill();
+          }
+          context.globalAlpha = 1;
+          context.restore();
+        }
         // 身体主色：顶部亮、底部暗的纵向渐变，增强体积感
         const bodyGrad = context.createLinearGradient(0, feet - 92, 0, feet);
         bodyGrad.addColorStop(0, "#3f7a5d");
@@ -491,6 +520,30 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
           context.fillStyle = "#253b30"; context.beginPath(); context.roundRect(x-14+stride, feet-20, 13, 19, 5); context.fill(); context.stroke();
           context.beginPath(); context.roundRect(x+6-stride, feet-20, 13, 19, 5); context.fill(); context.stroke();
           context.fillStyle = "#f0eddf"; context.fillRect(x-14+stride, feet-4, 13, 3); context.fillRect(x+6-stride, feet-4, 13, 3);
+        }
+        // 飞行翅膀：升空后恐龙展开双翼，随 flightAltitude 展开、随 wingFlap 扇动
+        if (flying && !ducking) {
+          const wingFlap = Math.sin(game.elapsed * 14);
+          const wingAngle = wingFlap * 0.85;
+          const wingScale = Math.min(1, game.flightAltitude / 60);   // 升空过程中翅膀逐渐展开
+          context.save();
+          context.translate(x - 4, feet - 55);
+          // 远侧翅膀（身体后方，颜色更深）
+          context.fillStyle = "#2a4a3a";
+          context.beginPath();
+          context.moveTo(0, 0);
+          context.quadraticCurveTo(-22 * wingScale, -16 - wingAngle * 18, -46 * wingScale, -6 - wingAngle * 26);
+          context.quadraticCurveTo(-24 * wingScale, 2 + wingAngle * 8, 0, 6);
+          context.closePath(); context.fill();
+          // 近侧翅膀（身体前方，颜色亮）
+          context.fillStyle = "#3f7a5d";
+          context.beginPath();
+          context.moveTo(0, 0);
+          context.quadraticCurveTo(-20 * wingScale, -14 + wingAngle * 16, -44 * wingScale, -4 + wingAngle * 24);
+          context.quadraticCurveTo(-22 * wingScale, 4 - wingAngle * 8, 0, 6);
+          context.closePath(); context.fill();
+          context.strokeStyle = "#18251e"; context.lineWidth = 2; context.stroke();
+          context.restore();
         }
         context.restore();
       }
