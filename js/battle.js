@@ -185,6 +185,97 @@
               }
             }
           ]
+        },
+        {
+          id: "shuihu", name: "水浒传", tag: "NO. 03 · 逼上梁山",
+          desc: "景阳冈打虎，山神庙雪夜复仇，三打祝家庄，燕青智扑擎天柱。好汉一怒，逼上梁山！",
+          theme: "jade",
+          scenarios: [
+            {
+              id: "jingyanggang", name: "武松打虎", flag: "3-1 · 景阳冈",
+              desc: "武松连饮十八碗，醉上景阳冈。先斗剪径山贼，再遇吊睛白额大虫。",
+              hero: "武松", boss: "吊睛白额大虫",
+              meta: ["小怪 ×50", "BOSS 吊睛白额大虫", "英雄 6800 HP"],
+              unlockBy: null,
+              heroHp: 6800, bossHp: 32000, bossName: "吊睛白额大虫",
+              heroAttack: 36, heroCritRate: 0.24, heroCritDamage: 118,
+              mobMinHp: 36, mobMaxHp: 50,
+              bossDamage: 50, bossCooldown: 0.78, bossSpeed: 100,
+              enrageType: "menghu",
+              clearTitle: "景阳冈打虎！", clearDetail: "徒手伏虎，威震景阳冈。",
+              defeatTitle: "命丧虎口…",
+              dialogue: {
+                intro: { who: "武松", line: "店家休要啰唣！我武松生来力能伏虎，十八碗酒下肚，正好上景阳冈！" },
+                boss: { who: "旁白", line: "那山冈上一阵狂风过处，乱树背后扑地一声，跳出一只吊睛白额大虫来！" },
+                enrage: { who: "旁白", line: "那大虫发起性来，翻身一扑、再一掀、又一剪，三般提不着时，气性先自没了一半！" },
+                clear: { who: "武松", line: "景阳冈上打死这大虫，也为地方除了一害，痛快！" },
+                defeat: { who: "旁白", line: "虎啸未绝，好汉力竭，倒在了乱石冈上……" }
+              }
+            },
+            {
+              id: "shanshenmiao", name: "风雪山神庙", flag: "3-2 · 山神庙",
+              desc: "雪夜草料场无故起火，林冲识破陆谦毒计，于山神庙前手刃仇人。",
+              hero: "林冲", boss: "陆谦",
+              meta: ["小怪 ×50", "BOSS 陆谦", "英雄 7200 HP"],
+              unlockBy: "jingyanggang",
+              heroHp: 7200, bossHp: 36000, bossName: "陆谦",
+              heroAttack: 38, heroCritRate: 0.25, heroCritDamage: 124,
+              mobMinHp: 40, mobMaxHp: 54,
+              bossDamage: 54, bossCooldown: 0.74, bossSpeed: 105,
+              enrageType: "xuesha",
+              clearTitle: "雪夜复仇！", clearDetail: "手刃陆谦，风雪夜上梁山。",
+              defeatTitle: "冤仇未雪…",
+              dialogue: {
+                intro: { who: "林冲", line: "那雪下得正紧，草料场为何无端起火？定是陆谦这厮的奸计！" },
+                boss: { who: "陆谦", line: "林冲，你私入白虎堂、流放沧州，还不知悔改！今奉太尉钧旨，取你性命！" },
+                enrage: { who: "陆谦", line: "放火烧了草料场！富安、差拨，与我并力向前！" },
+                clear: { who: "林冲", line: "陆谦狗贼，你的心肝，我今日剜将出来，祭我林冲受的冤屈！" },
+                defeat: { who: "陆谦", line: "林冲，任你武艺高强，也逃不出高太尉的天罗地网！" }
+              }
+            },
+            {
+              id: "zhujiazhuang", name: "三打祝家庄", flag: "3-3 · 祝家庄",
+              desc: "梁山好汉三打祝家庄，破盘陀路迷阵，擒拿教师栾廷玉。",
+              hero: "宋江", boss: "栾廷玉",
+              meta: ["小怪 ×50", "BOSS 栾廷玉", "英雄 7600 HP"],
+              unlockBy: "shanshenmiao",
+              heroHp: 7600, bossHp: 42000, bossName: "栾廷玉",
+              heroAttack: 40, heroCritRate: 0.26, heroCritDamage: 130,
+              mobMinHp: 44, mobMaxHp: 58,
+              bossDamage: 58, bossCooldown: 0.70, bossSpeed: 110,
+              enrageType: "pantuolu",
+              clearTitle: "三打祝家庄！", clearDetail: "破盘陀路，梁山再添雄兵。",
+              defeatTitle: "折戟盘陀路…",
+              dialogue: {
+                intro: { who: "宋江", line: "众位兄弟，随我三打祝家庄！盘陀路虽险，也挡不住梁山好汉的义气！" },
+                boss: { who: "栾廷玉", line: "梁山草寇，也敢来犯我祝家庄！叫尔等有来无回！" },
+                enrage: { who: "栾廷玉", line: "布下盘陀路！庄客们，与我四面围上！" },
+                clear: { who: "宋江", line: "祝家庄已破！回山与兄弟们大碗吃酒，论功行赏！" },
+                defeat: { who: "栾廷玉", line: "草寇终究是草寇，成不得什么大事！" }
+              }
+            },
+            {
+              id: "leitai", name: "燕青打擂", flag: "3-4 · 泰安州擂",
+              desc: "浪子燕青上擂台，智扑“擎天柱”任原，替梁山扬名。",
+              hero: "燕青", boss: "擎天柱任原",
+              meta: ["小怪 ×50", "BOSS 擎天柱任原", "英雄 8000 HP"],
+              unlockBy: "zhujiazhuang",
+              heroHp: 8000, bossHp: 50000, bossName: "擎天柱任原",
+              heroAttack: 43, heroCritRate: 0.27, heroCritDamage: 136,
+              mobMinHp: 48, mobMaxHp: 64,
+              bossDamage: 62, bossCooldown: 0.66, bossSpeed: 115,
+              enrageType: "leitai",
+              clearTitle: "智扑擎天柱！", clearDetail: "鹁鸽旋定胜负，梁山好汉扬名。",
+              defeatTitle: "败下擂台…",
+              dialogue: {
+                intro: { who: "燕青", line: "擎天柱任原？浪子燕青今日上擂台，正要领教你的手段！" },
+                boss: { who: "任原", line: "哪里来的瘦小汉子，也敢与本大爷同擂！看我不把你摔下台去！" },
+                enrage: { who: "任原", line: "擎天柱在此！吃我一记泰山压顶！" },
+                clear: { who: "燕青", line: "一记鹁鸽旋，任原你已躺下！这擂台上的好汉名号，归我梁山了！" },
+                defeat: { who: "任原", line: "哈哈哈，就凭你这身板，也配与我擎天柱争擂？" }
+              }
+            }
+          ]
         }
       ];
       // 扁平关卡数组：战斗引擎、通关跳转等仍按关卡 id 处理（跨章节全局顺序）
@@ -337,11 +428,33 @@
           { key: "Q", id: "fenshen", name: "身外身", desc: "拔毫毛化身，召唤分身助战", cd: 9.0, effect: (b) => skillFenshen(b) },
           { key: "E", id: "ruyi", name: "如意金箍", desc: "金箍棒变长，重击前方", cd: 7.0, effect: (b) => skillRuyi(b) },
         ],
+        // 武松（景阳冈打虎）
+        wusong: [
+          { key: "Q", id: "dahuchuan", name: "打虎拳", desc: "神力重拳，对最近敌人高额爆发并眩晕", cd: 6.0, effect: (b) => skillDahuchuan(b) },
+          { key: "E", id: "zuida", name: "醉打", desc: "豪饮一碗，恢复 30% 生命并提升攻击 5 秒", cd: 12.0, effect: (b) => skillZuida(b) },
+        ],
+        // 林冲（风雪山神庙）
+        linchong: [
+          { key: "Q", id: "shemocitu", name: "蛇矛突刺", desc: "丈八蛇矛贯穿前方敌群并向前突进", cd: 5.0, effect: (b) => skillShemo(b) },
+          { key: "E", id: "baozitou", name: "豹子头·风雪", desc: "雪夜疾行，3 秒内免疫伤害", cd: 14.0, effect: (b) => skillBaozitou(b) },
+        ],
+        // 宋江（三打祝家庄）
+        songjiang: [
+          { key: "Q", id: "huqun", name: "呼群结义", desc: "召唤梁山兄弟分身助战", cd: 9.0, effect: (b) => skillHuqun(b) },
+          { key: "E", id: "jishiyu", name: "及时雨", desc: "恢复 40% 生命", cd: 10.0, effect: (b) => skillJishiyu(b) },
+        ],
+        // 燕青（燕青打擂）
+        yanqing: [
+          { key: "Q", id: "bogexuan", name: "鹁鸽旋", desc: "擒拿投摔，对最近敌人高额伤害并长时间眩晕", cd: 6.0, effect: (b) => skillBogexuan(b) },
+          { key: "E", id: "langzishenfa", name: "浪子身法", desc: "向前疾闪 200px 并 1.5 秒无敌", cd: 11.0, effect: (b) => skillLangzi(b) },
+        ],
       };
       // 按剧本 id 映射到技能组
       const HERO_SKILL_MAP = {
         "wusheng": "guanyu", "changban": "zhaoyun", "hulaoguan": "liubei", "chibi": "zhouyu",
         "danao": "sunwukong", "baigujing": "sunwukong", "huoyanshan": "sunwukong", "shituoling": "sunwukong",
+        "jingyanggang": "wusong", "shanshenmiao": "linchong",
+        "zhujiazhuang": "songjiang", "leitai": "yanqing"
       };
 
       // —— 吕布狂暴阶段六能力 ——
@@ -391,6 +504,52 @@
       const DAPENG_WIND_DAMAGE = 6;            // 持续逆风每秒伤害（低，主要靠推退）
       const DAPENG_WIND_PUSH = 90;             // 逆风每秒把玩家往后推的像素速度
       const DAPENG_WIND_DURATION = 4.0;        // 逆风持续时间
+
+      // —— 水浒新 Boss 狂暴机制常量 ——
+      // 武松打虎·猛虎三扑（一扑·一掀·一剪）
+      const MENGHU_ABILITY_INTERVAL = 2.8;   // 能力轮转间隔（秒）
+      const MENGHU_CHARGE_SPEED = 560;       // 饿虎扑食冲锋速度 px/s
+      const MENGHU_CHARGE_DAMAGE = 36;       // 扑食伤害
+      const MENGHU_CHARGE_TIME = 0.9;        // 扑食冲锋持续秒数
+      const MENGHU_SWEEP_RANGE = 190;        // 前爪掀击横扫范围（身体中心向外 px）
+      const MENGHU_SWEEP_DAMAGE = 30;        // 掀击伤害
+      const MENGHU_SWEEP_WINDUP = 0.4;       // 掀击蓄力预警（秒）
+      const MENGHU_TAIL_RANGE = 220;         // 铁尾剪横扫范围
+      const MENGHU_TAIL_DAMAGE = 26;         // 铁尾剪伤害
+      // 风雪山神庙·雪夜火并
+      const XUESHA_FIRE_INTERVAL = 3.0;      // 火焰带生成间隔
+      const XUESHA_FIRE_SPEED = 140;         // 火焰带横向蔓延速度 px/s
+      const XUESHA_FIRE_DPS = 12;            // 火焰带每秒持续伤害
+      const XUESHA_FIRE_HALF = 40;           // 火焰带半宽（碰撞）
+      const XUESHA_FIRE_LIFETIME = 4.0;      // 火焰带存活秒数
+      const XUESHA_SUMMON_INTERVAL = 4.5;    // 爪牙偷袭召唤间隔
+      const XUESHA_SUMMON_COUNT = 2;         // 每次召唤爪牙数量（富安、差拨）
+      const XUESHA_SUMMON_HP = 90;           // 爪牙增援血量（高血小怪）
+      const XUESHA_BACKSTAB_INTERVAL = 3.5;  // 背刺突袭间隔
+      const XUESHA_BACKSTAB_DAMAGE = 34;     // 背刺伤害
+      const XUESHA_BACKSTAB_SPEED = 520;     // 背刺突进速度
+      // 三打祝家庄·盘陀路迷阵 + 三波围攻
+      const PANTUOLU_WAVE_INTERVAL = 3.0;    // 庄客援军波次间隔
+      const PANTUOLU_MAX_WAVES = 3;          // 最大波数（呼应“三打”）
+      const PANTUOLU_SUMMON_COUNT = 3;       // 每波庄客数量
+      const PANTUOLU_SUMMON_HP = 70;         // 庄客增援血量
+      const PANTUOLU_FOG_INTERVAL = 6.0;     // 迷阵触发间隔
+      const PANTUOLU_FOG_DURATION = 3.0;     // 迷阵持续秒数
+      const PANTUOLU_SLOW_FACTOR = 0.6;      // 迷阵期间玩家移速系数（60%）
+      const PANTUOLU_LUNGE_INTERVAL = 3.2;   // 长枪突刺间隔
+      const PANTUOLU_LUNGE_SPEED = 520;      // 长枪突刺速度
+      const PANTUOLU_LUNGE_DAMAGE = 32;      // 长枪突刺伤害
+      // 燕青打擂·擂台相扑
+      const LEITAI_THROW_INTERVAL = 3.6;     // 抓取投摔间隔
+      const LEITAI_THROW_DAMAGE = 40;        // 投摔伤害（高伤）
+      const LEITAI_THROW_WINDUP = 0.4;       // 投摔蓄力预警
+      const LEITAI_SLAM_INTERVAL = 5.0;      // 泰山压顶间隔
+      const LEITAI_SLAM_DAMAGE = 36;         // 泰山压顶伤害
+      const LEITAI_SLAM_RANGE = 240;         // 泰山压顶范围
+      const LEITAI_SLAM_WINDUP = 0.6;        // 泰山压顶蓄力预警
+      const LEITAI_CHEER_INTERVAL = 7.0;     // 观众助威间隔
+      const LEITAI_CHEER_DURATION = 2.0;     // 助威减速持续秒数
+      const LEITAI_CHEER_SLOW_FACTOR = 0.7;  // 助威期间玩家移速系数（70%）
 
       // 判断两个「中心 x + 半宽」的碰撞盒是否重叠
       function boxesOverlap(cx1, half1, cx2, half2) {
@@ -459,7 +618,8 @@
             vy: 0, jumping: false,
             knockbackVx: 0, knockback: 0,         // 击飞状态（骑兵撞击）
             // 技能状态：cd[0]/cd[1] 为两技能剩余冷却；invincible 无敌计时；atkBuff 攻击加成计时；clones 分身
-            skillCd: [0, 0], invincible: 0, atkBuff: 0, clones: []
+            skillCd: [0, 0], invincible: 0, atkBuff: 0, clones: [],
+            slowTimer: 0, slowFactor: 1,          // 迷阵/助威对玩家的减速
           },
           boss: { x: 800, y: BATTLE_GROUND, hp: sc.bossHp, maxHp: sc.bossHp, attackTimer: 0, attackCooldown: sc.bossCooldown, baseCooldown: sc.bossCooldown, baseDamage: sc.bossDamage, baseSpeed: sc.bossSpeed, hitCooldown: 0, attacking: 0, windup: 0, stun: 0, enraged: false,
             // 吕布狂暴能力状态
@@ -482,7 +642,19 @@
             niuFanTimer: 0,                        // 牛魔王铁扇
             dapengDiveTimer: 0, dapengDiving: 0, dapengTargetX: 0,  // 大鹏俯冲
             dapengWindTimer: 0, dapengWindActive: 0,  // 大鹏持续逆风
-            slowTimer: 0, slowFactor: 0.5 },          // 羽扇纶巾减速
+            slowTimer: 0, slowFactor: 0.5,            // 羽扇纶巾减速（作用于 Boss 自身）
+            // 水浒新 Boss 机制状态
+            menghuAbilityIdx: 0, menghuAbilityTimer: 0,
+            menghuCharging: 0, menghuChargeDir: 1,
+            menghuSweeping: false, menghuSweepTimer: 0,
+            xueshaFireTimer: 0, fireBelts: [],
+            xueshaSummonTimer: 0, xueshaBackstabTimer: 0, xueshaBackstabbing: 0, xueshaBackstabDir: 1,
+            pantuoluWaveTimer: 0, pantuoluWaves: 0,
+            pantuoluFogTimer: 0, pantuoluFogActive: 0,
+            pantuoluLungeTimer: 0, pantuoluLunging: 0, pantuoluLungeDir: 1,
+            leitaiThrowTimer: 0, leitaiThrowWindup: 0, leitaiThrowTargetX: 0,
+            leitaiSlamTimer: 0, leitaiSlamming: false, leitaiSlamWindup: 0,
+            leitaiCheerTimer: 0, leitaiCheerActive: 0 },
           cavalry: [],                         // 张郃狂暴召唤的骑兵（横穿战场）
           allies: [],                          // 虎牢关三英：关羽、张飞 AI 队友
           mobs: [],
@@ -919,6 +1091,44 @@
               if (battle.config.dialogue?.enrage) showDialogue(battle.config.dialogue.enrage);
               showToast("大鹏金翅雕扶摇直上！俯冲与金翅扇风即将袭来！");
               spawnFloater(battle.boss.x, battle.boss.y - 150, "扶摇直上！", false, true);
+            } else if (battle.config.enrageType === "menghu") {
+              // 猛虎：三招轮转（扑→掀→剪）
+              battle.boss.attackCooldown = Math.min(battle.boss.attackCooldown, 0.72);
+              battle.boss.menghuAbilityTimer = 1.0;   // 稍后释放第一招
+              document.getElementById("battle-boss-name").textContent = battle.config.bossName + "（发威）";
+              if (battle.config.dialogue?.enrage) showDialogue(battle.config.dialogue.enrage);
+              showToast("大虫发起性来！一扑、一掀、一剪，小心应对！");
+              spawnFloater(battle.boss.x, battle.boss.y - 150, "猛虎发威！", false, true);
+            } else if (battle.config.enrageType === "xuesha") {
+              // 陆谦：火烧草料场 + 爪牙偷袭 + 背刺突袭
+              battle.boss.attackCooldown = Math.min(battle.boss.attackCooldown, 0.74);
+              battle.boss.xueshaFireTimer = XUESHA_FIRE_INTERVAL;
+              battle.boss.xueshaSummonTimer = XUESHA_SUMMON_INTERVAL;
+              battle.boss.xueshaBackstabTimer = XUESHA_BACKSTAB_INTERVAL;
+              document.getElementById("battle-boss-name").textContent = battle.config.bossName + "（火并）";
+              if (battle.config.dialogue?.enrage) showDialogue(battle.config.dialogue.enrage);
+              showToast("陆谦火烧草料场！火焰带、爪牙与背刺接踵而至！");
+              spawnFloater(battle.boss.x, battle.boss.y - 150, "雪夜火并！", false, true);
+            } else if (battle.config.enrageType === "pantuolu") {
+              // 栾廷玉：盘陀路迷阵 + 三波围攻 + 长枪突刺
+              battle.boss.attackCooldown = Math.min(battle.boss.attackCooldown, 0.72);
+              battle.boss.pantuoluWaveTimer = 0.5;       // 第一波援军较快
+              battle.boss.pantuoluFogTimer = 2.0;
+              battle.boss.pantuoluLungeTimer = PANTUOLU_LUNGE_INTERVAL;
+              document.getElementById("battle-boss-name").textContent = battle.config.bossName + "（迷阵）";
+              if (battle.config.dialogue?.enrage) showDialogue(battle.config.dialogue.enrage);
+              showToast("栾廷玉布下盘陀路迷阵，庄客四面围攻！");
+              spawnFloater(battle.boss.x, battle.boss.y - 150, "盘陀路迷阵！", false, true);
+            } else if (battle.config.enrageType === "leitai") {
+              // 擎天柱任原：抓取投摔 + 泰山压顶 + 观众助威
+              battle.boss.attackCooldown = Math.min(battle.boss.attackCooldown, 0.7);
+              battle.boss.leitaiThrowTimer = LEITAI_THROW_INTERVAL;
+              battle.boss.leitaiSlamTimer = LEITAI_SLAM_INTERVAL;
+              battle.boss.leitaiCheerTimer = LEITAI_CHEER_INTERVAL;
+              document.getElementById("battle-boss-name").textContent = battle.config.bossName + "（相扑）";
+              if (battle.config.dialogue?.enrage) showDialogue(battle.config.dialogue.enrage);
+              showToast("擎天柱任原使出相扑绝技！投摔、泰山压顶、观众助威！");
+              spawnFloater(battle.boss.x, battle.boss.y - 150, "擂台相扑！", false, true);
             } else {
               // 华雄：攻速↑伤害↑
               battle.boss.attackCooldown = BOSS_ENRAGE_COOLDOWN;
@@ -1121,6 +1331,108 @@
         for (let i = 0; i < 16; i++) battle.particles.push({ x: p.x + p.facing * (80 + Math.random() * 100), y: BATTLE_GROUND - Math.random() * 50, vx: p.facing * (40 + Math.random() * 120), vy: -Math.random() * 160, life: .45, color: "#ffe89a", kind: "spark" });
         if (battle.stage === "boss" && battle.boss.hp <= 0) endBattle(true);
       }
+      // 武松·打虎拳：对最近单体（含 Boss）高额爆发并眩晕
+      function skillDahuchuan(b) {
+        const p = b.player;
+        const targets = enemiesInRange(p, 150, true);
+        const t = targets.sort((a, c) => Math.abs(a.obj.x - p.x) - Math.abs(c.obj.x - p.x))[0];
+        if (t) {
+          const isCrit = Math.random() < p.critRate;
+          const dmg = (isCrit ? p.critDamage : effectiveAttack(p)) * 2.5;
+          damageEnemy(t.obj, dmg, isCrit);
+          t.obj.stun = 0.4;
+          if (t.kind === "mob" && t.obj.hp <= 0) killMob(t.obj);
+        }
+        p.attacking = 0.3;
+        // 拳风：重拳冲击环 + 飞溅火花
+        battle.particles.push({ x: p.x + p.facing * 60, y: p.y - 50, r: 12, vr: 380, life: 0.4, color: "#ffb060", kind: "ring" });
+        for (let i = 0; i < 12; i++) battle.particles.push({ x: p.x + p.facing * (30 + Math.random() * 90), y: p.y - 30 - Math.random() * 50, vx: p.facing * (80 + Math.random() * 120), vy: -Math.random() * 120, life: .4, color: "#ffd8a0", kind: "spark" });
+        if (battle.stage === "boss" && battle.boss.hp <= 0) endBattle(true);
+      }
+      // 武松·醉打：回 30% 生命 + 5 秒攻击提升
+      function skillZuida(b) {
+        const p = b.player;
+        const heal = Math.floor(p.maxHp * 0.3);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        p.atkBuff = 5.0;
+        spawnFloater(p.x, p.y - 80, `+${heal} 醉打`, false, true);
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 10, vr: 320, life: 0.6, color: "#ffd76a", kind: "ring" });
+        for (let i = 0; i < 12; i++) battle.particles.push({ x: p.x + (Math.random() - .5) * 80, y: p.y - 40 - Math.random() * 60, vy: -80 - Math.random() * 60, life: .7, color: "#ffe89a", kind: "glow" });
+      }
+      // 林冲·蛇矛突刺：贯穿前方敌群并突进 160px
+      function skillShemo(b) {
+        const p = b.player;
+        const dir = p.facing;
+        const startX = p.x;
+        const targets = enemiesInRange(p, 200, true);
+        for (const t of targets) {
+          const inFront = dir === 1 ? t.obj.x >= p.x : t.obj.x <= p.x;
+          if (!inFront) continue;
+          const isCrit = Math.random() < p.critRate;
+          damageEnemy(t.obj, (isCrit ? p.critDamage : effectiveAttack(p)) * 1.8, isCrit);
+          if (t.kind === "mob" && t.obj.hp <= 0) killMob(t.obj);
+        }
+        p.x = Math.max(40, Math.min(battleCanvas.width - 40, p.x + dir * 160));
+        p.attacking = 0.35;
+        // 冰风残影：突刺路径残影 + 冲击环
+        for (let i = 0; i < 6; i++) battle.particles.push({ x: startX + dir * i * 26, y: p.y - 55, targetX: startX + dir * (i * 26 + 30), life: 0.25 - i * 0.02, crit: false, kind: "slash", color: "#cfe8ff" });
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 12, vr: 380, life: 0.4, color: "#cfe8ff", kind: "ring" });
+        for (let i = 0; i < 10; i++) battle.particles.push({ x: p.x - dir * (Math.random() * 120), y: p.y - 30 - Math.random() * 40, vx: dir * (100 + Math.random() * 120), vy: -Math.random() * 100, life: .4, color: "#eaf4ff", kind: "spark" });
+        if (battle.stage === "boss" && battle.boss.hp <= 0) endBattle(true);
+      }
+      // 林冲·豹子头·风雪：3 秒无敌
+      function skillBaozitou(b) {
+        b.player.invincible = 3.0;
+        spawnFloater(b.player.x, b.player.y - 80, "豹子头·风雪！", false, true);
+        const p = b.player;
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 18, vr: 260, life: 0.7, color: "#bfe8ff", kind: "ring" });
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 10, vr: 360, life: 0.5, color: "#e0f4ff", kind: "ring" });
+        for (let i = 0; i < 16; i++) battle.particles.push({ x: p.x + (Math.random() - .5) * 100, y: p.y - 30 - Math.random() * 70, vy: -60 - Math.random() * 80, life: .6, color: "#dff2ff", kind: "glow" });
+      }
+      // 宋江·呼群结义：召唤梁山兄弟分身助战
+      function skillHuqun(b) {
+        const p = b.player;
+        if (p.clones.length >= 3) { p.clones = p.clones.slice(1); }
+        p.clones.push({ x: p.x + p.facing * 40, y: BATTLE_GROUND, life: 8.0, attackTimer: 0, facing: p.facing, active: true, attacking: 0, moveDir: 0 });
+        spawnFloater(p.x, p.y - 80, "呼群结义！", false, true);
+        battle.particles.push({ x: p.x + p.facing * 40, y: p.y - 50, r: 10, vr: 340, life: 0.5, color: "#8fd0ff", kind: "ring" });
+        for (let i = 0; i < 14; i++) battle.particles.push({ x: p.x + p.facing * 40 + (Math.random() - .5) * 60, y: p.y - 40 - Math.random() * 50, vy: -60 - Math.random() * 90, life: .5, color: "#bfe4ff", kind: "glow" });
+      }
+      // 宋江·及时雨：恢复 40% 生命
+      function skillJishiyu(b) {
+        const p = b.player;
+        const heal = Math.floor(p.maxHp * 0.4);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        spawnFloater(p.x, p.y - 80, `+${heal} 及时雨`, false, true);
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 12, vr: 320, life: 0.6, color: "#7fd8ff", kind: "ring" });
+        for (let i = 0; i < 14; i++) battle.particles.push({ x: p.x + (Math.random() - .5) * 90, y: p.y - 40 - Math.random() * 70, vy: -70 - Math.random() * 70, life: .7, color: "#a8e8ff", kind: "glow" });
+      }
+      // 燕青·鹁鸽旋：对最近单体（含 Boss）高额伤害并长时间眩晕
+      function skillBogexuan(b) {
+        const p = b.player;
+        const targets = enemiesInRange(p, 150, true);
+        const t = targets.sort((a, c) => Math.abs(a.obj.x - p.x) - Math.abs(c.obj.x - p.x))[0];
+        if (t) {
+          const isCrit = Math.random() < p.critRate;
+          const dmg = (isCrit ? p.critDamage : effectiveAttack(p)) * 2.0;
+          damageEnemy(t.obj, dmg, isCrit);
+          t.obj.stun = 0.8;
+          if (t.kind === "mob" && t.obj.hp <= 0) killMob(t.obj);
+        }
+        p.attacking = 0.3;
+        battle.particles.push({ x: p.x + p.facing * 60, y: p.y - 50, r: 14, vr: 400, life: 0.45, color: "#a8f0d0", kind: "ring" });
+        for (let i = 0; i < 12; i++) battle.particles.push({ x: p.x + p.facing * (30 + Math.random() * 90), y: p.y - 30 - Math.random() * 50, vx: p.facing * (80 + Math.random() * 120), vy: -Math.random() * 120, life: .4, color: "#d0f8e8", kind: "spark" });
+        if (battle.stage === "boss" && battle.boss.hp <= 0) endBattle(true);
+      }
+      // 燕青·浪子身法：向前疾闪 200px + 1.5 秒无敌
+      function skillLangzi(b) {
+        const p = b.player;
+        p.x = Math.max(40, Math.min(battleCanvas.width - 40, p.x + p.facing * 200));
+        p.invincible = 1.5;
+        spawnFloater(p.x, p.y - 80, "浪子身法！", false, true);
+        battle.particles.push({ x: p.x, y: p.y - 50, r: 12, vr: 380, life: 0.4, color: "#d0f0ff", kind: "ring" });
+        for (let i = 0; i < 10; i++) battle.particles.push({ x: p.x - p.facing * (Math.random() * 140), y: p.y - 30 - Math.random() * 40, vx: p.facing * (100 + Math.random() * 120), vy: -Math.random() * 100, life: .4, color: "#eaf8ff", kind: "spark" });
+      }
 
       function killMob(mob) {
         mob.active = false;
@@ -1163,6 +1475,10 @@
         else if (type === "baigujing") updateBaigujing(dt, b, p);
         else if (type === "niuwang") updateNiuwang(dt, b, p);
         else if (type === "dapeng") updateDapeng(dt, b, p);
+        else if (type === "menghu") updateMenghu(dt, b, p);
+        else if (type === "xuesha") updateXuesha(dt, b, p);
+        else if (type === "pantuolu") updatePantuolu(dt, b, p);
+        else if (type === "leitai") updateLeitai(dt, b, p);
       }
 
       // —— 哪吒：风火轮冲刺 + 乾坤圈追踪锁定 ——
@@ -1364,6 +1680,282 @@
         }
       }
 
+      // —— 武松打虎：猛虎三扑（顺序固定 扑→掀→剪→循环）——
+      function updateMenghu(dt, b, p) {
+        // 饿虎扑食（扑）：锁定玩家方向冲锋，命中即停
+        if (b.menghuCharging > 0) {
+          b.menghuCharging -= dt;
+          b.x += b.menghuChargeDir * MENGHU_CHARGE_SPEED * dt;
+          b.x = Math.max(40, Math.min(battleCanvas.width - 40, b.x));
+          if (boxesOverlap(b.x, BOSS_BODY_HALF, p.x, PLAYER_BODY_HALF)) {
+            p.hp -= MENGHU_CHARGE_DAMAGE;
+            SFX.hurt();
+            spawnFloater(p.x, p.y - 60, `-${MENGHU_CHARGE_DAMAGE}`, false);
+            spawnHitSpark(p.x, p.y - 40);
+            p.knockbackVx = b.menghuChargeDir * 520;
+            p.knockback = 0.45;
+            p.vy = -540;
+            p.jumping = false;
+            b.menghuCharging = 0;
+            if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+          }
+          return;
+        }
+        // 前爪掀击（掀）：蓄力预警后结算
+        if (b.menghuSweeping) {
+          b.menghuSweepTimer -= dt;
+          if (b.menghuSweepTimer <= 0) {
+            b.menghuSweeping = false;
+            const dir = p.x > b.x ? 1 : -1;
+            if (attackRangeHits(b.x, dir, BOSS_BODY_HALF, MENGHU_SWEEP_RANGE, p.x, PLAYER_BODY_HALF)) {
+              p.hp -= MENGHU_SWEEP_DAMAGE;
+              SFX.hurt();
+              spawnFloater(p.x, p.y - 60, `-${MENGHU_SWEEP_DAMAGE}`, false);
+              spawnHitSpark(p.x, p.y - 40);
+              p.knockbackVx = (p.x >= b.x ? 1 : -1) * 380;
+              p.knockback = 0.3;
+              p.vy = -420;
+              p.jumping = false;
+              if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+            }
+          }
+          return;
+        }
+        // 能力轮转计时
+        b.menghuAbilityTimer -= dt;
+        if (b.menghuAbilityTimer > 0) return;
+        b.menghuAbilityTimer = MENGHU_ABILITY_INTERVAL;
+        const ability = b.menghuAbilityIdx % 3;   // 0 扑 / 1 掀 / 2 剪
+        b.menghuAbilityIdx++;
+        if (ability === 0) {
+          // 扑
+          b.menghuChargeDir = p.x > b.x ? 1 : -1;
+          b.menghuCharging = MENGHU_CHARGE_TIME;
+          showToast("饿虎扑食！横向闪避！");
+          spawnFloater(b.x, b.y - 150, "饿虎扑食！", false, true);
+        } else if (ability === 1) {
+          // 掀
+          b.menghuSweeping = true;
+          b.menghuSweepTimer = MENGHU_SWEEP_WINDUP;
+          showToast("前爪掀击！离开正面！");
+          spawnFloater(b.x, b.y - 150, "前爪掀击！", false, true);
+        } else {
+          // 剪（铁尾剪）：即时结算
+          const dir = p.x > b.x ? 1 : -1;
+          if (attackRangeHits(b.x, dir, BOSS_BODY_HALF, MENGHU_TAIL_RANGE, p.x, PLAYER_BODY_HALF)) {
+            p.hp -= MENGHU_TAIL_DAMAGE;
+            SFX.hurt();
+            spawnFloater(p.x, p.y - 60, `-${MENGHU_TAIL_DAMAGE}`, false);
+            spawnHitSpark(p.x, p.y - 40);
+            p.knockbackVx = (p.x >= b.x ? 1 : -1) * 460;
+            p.knockback = 0.4;
+            p.vy = -400;
+            p.jumping = false;
+            if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+          }
+          showToast("铁尾剪！拉开距离！");
+          spawnFloater(b.x, b.y - 150, "铁尾剪！", false, true);
+        }
+        SFX.bossIn();
+      }
+
+      // —— 林冲：雪夜火并（火焰带 + 爪牙偷袭 + 背刺突袭，三机制并行）——
+      function updateXuesha(dt, b, p) {
+        b.xueshaFireTimer -= dt;
+        b.xueshaSummonTimer -= dt;
+        b.xueshaBackstabTimer -= dt;
+        // 火烧草料场：贴地火焰带，仅地面玩家结算（起跳可躲）
+        for (const f of b.fireBelts) {
+          f.x += f.dir * XUESHA_FIRE_SPEED * dt;
+          f.life -= dt;
+          const onGround = !p.jumping && Math.abs(p.y - BATTLE_GROUND) < 8;
+          if (onGround && boxesOverlap(f.x, XUESHA_FIRE_HALF, p.x, PLAYER_BODY_HALF)) {
+            p.hp -= XUESHA_FIRE_DPS * dt;
+            if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+          }
+        }
+        b.fireBelts = b.fireBelts.filter(f => f.life > 0 && f.x > -60 && f.x < battleCanvas.width + 60);
+        if (b.xueshaFireTimer <= 0) {
+          b.xueshaFireTimer = XUESHA_FIRE_INTERVAL;
+          b.fireBelts.push({ x: 0, dir: 1, life: XUESHA_FIRE_LIFETIME });
+          b.fireBelts.push({ x: battleCanvas.width, dir: -1, life: XUESHA_FIRE_LIFETIME });
+          showToast("陆谦火烧草料场！火焰贴地蔓延，跳起躲避！");
+          spawnFloater(b.x, b.y - 150, "火烧草料场！", false, true);
+          SFX.bossIn();
+        }
+        // 爪牙偷袭：召唤富安、差拨两名爪牙
+        if (b.xueshaSummonTimer <= 0) {
+          b.xueshaSummonTimer = XUESHA_SUMMON_INTERVAL;
+          for (let i = 0; i < XUESHA_SUMMON_COUNT; i++) {
+            const m = makeMob();
+            m.x = 820 + Math.random() * 60;
+            m.active = true;
+            m.hp = XUESHA_SUMMON_HP;
+            m.maxHp = XUESHA_SUMMON_HP;
+            battle.mobs.push(m);
+          }
+          showToast("富安、差拨领爪牙偷袭！");
+          spawnFloater(b.x, b.y - 150, "爪牙偷袭！", false, true);
+          SFX.bossIn();
+        }
+        // 背刺突袭：瞬移到玩家身后突刺
+        if (b.xueshaBackstabbing > 0) {
+          b.xueshaBackstabbing -= dt;
+          b.x += b.xueshaBackstabDir * XUESHA_BACKSTAB_SPEED * dt;
+          b.x = Math.max(40, Math.min(battleCanvas.width - 40, b.x));
+          if (boxesOverlap(b.x, BOSS_BODY_HALF, p.x, PLAYER_BODY_HALF)) {
+            p.hp -= XUESHA_BACKSTAB_DAMAGE;
+            SFX.hurt();
+            spawnFloater(p.x, p.y - 60, `-${XUESHA_BACKSTAB_DAMAGE}`, false);
+            spawnHitSpark(p.x, p.y - 40);
+            p.knockbackVx = (p.x >= b.x ? 1 : -1) * 560;
+            p.knockback = 0.45;
+            p.vy = -500;
+            p.jumping = false;
+            b.xueshaBackstabbing = 0;
+            if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+          }
+        } else if (b.xueshaBackstabTimer <= 0) {
+          b.xueshaBackstabTimer = XUESHA_BACKSTAB_INTERVAL;
+          b.x = Math.max(40, Math.min(battleCanvas.width - 40, p.x - p.facing * 180));
+          b.xueshaBackstabDir = p.x > b.x ? 1 : -1;
+          b.xueshaBackstabbing = 0.5;
+          showToast("陆谦背刺突袭！快转身应对！");
+          spawnFloater(b.x, b.y - 150, "背刺突袭！", false, true);
+          SFX.bossIn();
+        }
+      }
+
+      // —— 宋江：盘陀路迷阵 + 三波围攻 + 长枪突刺 ——
+      function updatePantuolu(dt, b, p) {
+        b.pantuoluWaveTimer -= dt;
+        b.pantuoluFogTimer -= dt;
+        b.pantuoluLungeTimer -= dt;
+        // 三波庄客援军
+        if (b.pantuoluWaveTimer <= 0 && b.pantuoluWaves < PANTUOLU_MAX_WAVES) {
+          b.pantuoluWaves++;
+          b.pantuoluWaveTimer = PANTUOLU_WAVE_INTERVAL;
+          for (let i = 0; i < PANTUOLU_SUMMON_COUNT; i++) {
+            const m = makeMob();
+            m.x = 820 + Math.random() * 100;
+            m.active = true;
+            m.hp = PANTUOLU_SUMMON_HP;
+            m.maxHp = PANTUOLU_SUMMON_HP;
+            battle.mobs.push(m);
+          }
+          showToast(`庄客第 ${b.pantuoluWaves} 波围攻！`);
+          spawnFloater(b.x, b.y - 150, "庄客围攻！", false, true);
+          SFX.bossIn();
+        }
+        // 盘陀路迷阵：迷雾 + 减速
+        if (b.pantuoluFogActive > 0) {
+          b.pantuoluFogActive -= dt;
+        } else if (b.pantuoluFogTimer <= 0) {
+          b.pantuoluFogTimer = PANTUOLU_FOG_INTERVAL;
+          b.pantuoluFogActive = PANTUOLU_FOG_DURATION;
+          p.slowTimer = PANTUOLU_FOG_DURATION;
+          p.slowFactor = PANTUOLU_SLOW_FACTOR;
+          showToast("栾廷玉布下盘陀路迷阵！迷雾中行动迟缓！");
+          spawnFloater(b.x, b.y - 150, "盘陀路迷阵！", false, true);
+          SFX.bossIn();
+        }
+        // 长枪突刺
+        if (b.pantuoluLunging > 0) {
+          b.pantuoluLunging -= dt;
+          b.x += b.pantuoluLungeDir * PANTUOLU_LUNGE_SPEED * dt;
+          b.x = Math.max(40, Math.min(battleCanvas.width - 40, b.x));
+          if (boxesOverlap(b.x, BOSS_BODY_HALF, p.x, PLAYER_BODY_HALF)) {
+            p.hp -= PANTUOLU_LUNGE_DAMAGE;
+            SFX.hurt();
+            spawnFloater(p.x, p.y - 60, `-${PANTUOLU_LUNGE_DAMAGE}`, false);
+            spawnHitSpark(p.x, p.y - 40);
+            p.knockbackVx = (p.x >= b.x ? 1 : -1) * 480;
+            p.knockback = 0.4;
+            p.vy = -480;
+            p.jumping = false;
+            b.pantuoluLunging = 0;
+            if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+          }
+        } else if (b.pantuoluLungeTimer <= 0) {
+          b.pantuoluLungeTimer = PANTUOLU_LUNGE_INTERVAL;
+          b.pantuoluLungeDir = p.x > b.x ? 1 : -1;
+          b.pantuoluLunging = 0.5;
+          showToast("栾廷玉长枪突刺！注意拉开距离！");
+          spawnFloater(b.x, b.y - 150, "长枪突刺！", false, true);
+          SFX.bossIn();
+        }
+      }
+
+      // —— 燕青打擂：擂台相扑（抓取投摔 + 泰山压顶 + 观众助威）——
+      function updateLeitai(dt, b, p) {
+        b.leitaiThrowTimer -= dt;
+        b.leitaiSlamTimer -= dt;
+        b.leitaiCheerTimer -= dt;
+        // 抓取投摔：蓄力后若玩家仍在范围内则结算（跑出即空抓）
+        if (b.leitaiThrowWindup > 0) {
+          b.leitaiThrowWindup -= dt;
+          if (b.leitaiThrowWindup <= 0) {
+            b.leitaiThrowWindup = 0;
+            if (Math.abs(p.x - b.leitaiThrowTargetX) <= 160) {
+              p.hp -= LEITAI_THROW_DAMAGE;
+              SFX.hurt();
+              spawnFloater(p.x, p.y - 60, `-${LEITAI_THROW_DAMAGE}`, false);
+              spawnHitSpark(p.x, p.y - 40);
+              p.knockbackVx = (p.x >= b.x ? 1 : -1) * 600;
+              p.knockback = 0.55;
+              p.vy = -640;
+              p.jumping = false;
+              if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+            }
+          }
+        } else if (b.leitaiThrowTimer <= 0) {
+          b.leitaiThrowTimer = LEITAI_THROW_INTERVAL;
+          b.leitaiThrowWindup = LEITAI_THROW_WINDUP;
+          b.leitaiThrowTargetX = p.x;
+          showToast("擎天柱任原抓取投摔！快拉开距离！");
+          spawnFloater(b.x, b.y - 150, "抓取投摔！", false, true);
+          SFX.bossIn();
+        }
+        // 泰山压顶：蓄力预警后大范围结算
+        if (b.leitaiSlamming) {
+          b.leitaiSlamWindup -= dt;
+          if (b.leitaiSlamWindup <= 0) {
+            b.leitaiSlamming = false;
+            const dir = p.x > b.x ? 1 : -1;
+            if (attackRangeHits(b.x, dir, BOSS_BODY_HALF, LEITAI_SLAM_RANGE, p.x, PLAYER_BODY_HALF)) {
+              p.hp -= LEITAI_SLAM_DAMAGE;
+              SFX.hurt();
+              spawnFloater(p.x, p.y - 60, `-${LEITAI_SLAM_DAMAGE}`, false);
+              spawnHitSpark(p.x, p.y - 40);
+              p.knockbackVx = (p.x >= b.x ? 1 : -1) * 480;
+              p.knockback = 0.4;
+              p.vy = -560;
+              p.jumping = false;
+              if (p.hp <= 0) { p.hp = 0; endBattle(false); return; }
+            }
+          }
+        } else if (b.leitaiSlamTimer <= 0) {
+          b.leitaiSlamTimer = LEITAI_SLAM_INTERVAL;
+          b.leitaiSlamming = true;
+          b.leitaiSlamWindup = LEITAI_SLAM_WINDUP;
+          showToast("擎天柱任原泰山压顶！快逃出范围！");
+          spawnFloater(b.x, b.y - 150, "泰山压顶！", false, true);
+          SFX.bossIn();
+        }
+        // 观众助威：间歇减速
+        if (b.leitaiCheerActive > 0) {
+          b.leitaiCheerActive -= dt;
+        } else if (b.leitaiCheerTimer <= 0) {
+          b.leitaiCheerTimer = LEITAI_CHEER_INTERVAL;
+          b.leitaiCheerActive = LEITAI_CHEER_DURATION;
+          p.slowTimer = LEITAI_CHEER_DURATION;
+          p.slowFactor = LEITAI_CHEER_SLOW_FACTOR;
+          showToast("观众齐声助威！气势压制，行动迟缓！");
+          spawnFloater(b.x, b.y - 150, "观众助威！", false, true);
+          SFX.bossIn();
+        }
+      }
+
       function endBattle(win) {
         battle.stage = win ? "victory" : "defeat";
         cancelAnimationFrame(battleAnimation);
@@ -1543,7 +2135,9 @@
           if (p.y >= BATTLE_GROUND) { p.y = BATTLE_GROUND; p.vy = 0; p.jumping = false; }
         } else {
           // 玩家移动：挥刀时仍可移动
-          p.x += p.moveDir * MOVE_SPEED * dt;
+          if (p.slowTimer > 0) p.slowTimer -= dt;
+          const playerSlowFactor = p.slowTimer > 0 ? (p.slowFactor || 1) : 1;
+          p.x += p.moveDir * MOVE_SPEED * playerSlowFactor * dt;
           p.x = Math.max(40, Math.min(canvas.width - 40, p.x));
           // 跳跃物理：空中受重力，落地回地面
           if (p.jumping) {

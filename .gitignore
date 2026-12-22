@@ -1,0 +1,61 @@
+# 依赖目录
+node_modules/
+
+# 构建产物
+dist/
+build/
+
+# 构建工具与开发服务器缓存
+.vite/
+.cache/
+.parcel-cache/
+.webpack/
+.turbo/
+
+# 测试覆盖率与测试输出
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# 日志与包管理器调试日志
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 本地环境变量（保留示例与模板）
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+
+# 部署平台本地缓存
+.vercel/
+.netlify/
+
+# 编辑器临时文件与本地工作区状态
+.history/
+.idea/workspace.xml
+.idea/shelf/
+*.swp
+*.swo
+*.tmp
+*.bak
+*~
+
+# 操作系统生成的文件
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# TypeScript 增量编译缓存
+*.tsbuildinfo
+
+# WorkBuddy 本地工作区数据（不入库）
+.wbapp_*.genie
+.workbuddy/

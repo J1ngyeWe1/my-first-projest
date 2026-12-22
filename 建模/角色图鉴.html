@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>群英列传 · 角色图鉴（建模预览）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #12151c;
+    color: #e8ecf3;
+    padding: 28px;
+  }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  .sub { color: #8a93a6; font-size: 13px; margin-bottom: 24px; }
+  h2.section {
+    font-size: 16px; margin: 28px 0 14px;
+    color: #d7f36a; letter-spacing: 1px;
+    border-left: 3px solid #d7f36a; padding-left: 10px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: #1b2030;
+    border: 1px solid #2a3145;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: #d7f36a; }
+  .card canvas {
+    display: block; width: 100%; height: auto;
+    background: #20293c;
+  }
+  .card .info { padding: 10px 12px; }
+  .card .name { font-size: 15px; font-weight: 700; }
+  .card .tag { font-size: 12px; color: #8a93a6; margin-top: 2px; }
+</style>
+</head>
+<body>
+  <h1>群英列传 · 角色图鉴</h1>
+  <div class="sub">所有角色建模预览（2D 手绘，由游戏真实绘制代码实时渲染）· 用于评估是否需要美化</div>
+
+  <h2 class="section">英雄（主角）</h2>
+  <div class="grid" id="heroes"></div>
+
+  <h2 class="section">BOSS</h2>
+  <div class="grid" id="bosses"></div>
+
+  <h2 class="section">小怪（按关卡武器类型）</h2>
+  <div class="grid" id="mobs"></div>
+
+  <h2 class="section">其他单位</h2>
+  <div class="grid" id="others"></div>
+
+  <!-- 加载游戏真实代码：battle.js（常量/SCENARIOS）+ draw.js（绘制函数）。
+       不加载 audio.js/runner.js/main.js，避免其顶层 DOM 绑定报错。 -->
+  <script src="../js/battle.js"></script>
+  <script src="../js/draw.js"></script>
+
+  <script>
+    // ============ 加载自检：若 battle.js/draw.js 未正确加载，给出明确提示 ============
+    // 注意：SCENARIOS 是 const 声明（不挂 window），需用 typeof 裸标识符检测
+    (function checkLoad() {
+      if (typeof SCENARIOS === "undefined" || typeof drawHero !== "function") {
+        const tip = document.createElement("div");
+        tip.style.cssText = "background:#3a2a1a;border:1px solid #e0a820;color:#ffd0a0;padding:16px;border-radius:8px;margin-bottom:16px;font-size:14px;line-height:1.7";
+        tip.innerHTML = "⚠️ <b>游戏脚本未加载成功</b>，角色无法渲染。<br>请用本地服务器打开本页，例如在「群雄列传」文件夹下运行：<br><code>python -m http.server 8123</code><br>然后访问 <code>http://localhost:8123/建模/角色图鉴.html</code>";
+        document.body.insertBefore(tip, document.body.firstChild);
+        return;
+      }
+    })();
+
+    // 离屏渲染画布（宽960高440，与游戏一致）
+    const RW = 960, RH = 440;
+    const renderCanvas = document.createElement("canvas");
+    renderCanvas.width = RW; renderCanvas.height = RH;
+    const renderCtx = renderCanvas.getContext("2d");
+
+    // 暴露为全局，让 draw.js 里的函数通过闭包访问到
+    window.battleCanvas = renderCanvas;
+    window.battleContext = renderCtx;
+
+    // 关键：roundRect 兼容（部分浏览器/Node 需要）
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        if (typeof r === "number") r = [r, r, r, r];
+        this.moveTo(x + r[0], y);
+        this.lineTo(x + w - r[1], y); this.arcTo(x + w, y, x + w, y + r[1], r[1]);
+        this.lineTo(x + w, y + h - r[2]); this.arcTo(x + w, y + h, x + w - r[2], y + h, r[2]);
+        this.lineTo(x + r[3], y + h); this.arcTo(x, y + h, x, y + h - r[3], r[3]);
+        this.lineTo(x, y + h - r[3]); this.arcTo(x, y, x + r[0], y, r[0]);
+        this.closePath(); return this;
+      };
+    }
+
+    // 构造假的 battle 状态对象（供 drawXxx 闭包读取）
+    function makeBattle(scenarioId) {
+      const cfg = (SCENARIOS || []).find(s => s.id === scenarioId) || {};
+      return {
+        scenarioId,
+        config: cfg,
+        elapsed: 0.5,
+        stage: "boss",
+        player: {
+          x: 480, y: 350, facing: 1, moveDir: 0,
+          attacking: 0, attackCooldown: 0, jump: false,
+          clones: [], level: 1, hp: cfg.heroHp || 4000, maxHp: cfg.heroHp || 4000,
+          atkBuff: 0, invincible: 0, skillCd: [0, 0],
+        },
+        mobs: [], cavalry: [], allies: [],
+        particles: [], floaters: [],
+        boss: {
+          x: 640, y: 350, facing: -1, hp: 1, maxHp: 1,
+          attacking: 0, enraged: false,
+          shockwaves: [], chitu: [], rings: [], wheels: [], rockets: [],
+          baiTransforms: 0, baiFake: null,
+          niuCharging: 0, niuChargeDir: 1, dapengDiving: 0,
+          cavalryTimer: 0, cavalryWaves: 0,
+        },
+      };
+    }
+
+    // 单个角色渲染到独立小画布（放大1倍便于观察细节）
+    function renderChar(drawFn, arg, scale) {
+      scale = scale || 2;
+      const c = document.createElement("canvas");
+      c.width = RW * scale; c.height = RH * scale;
+      const ctx = c.getContext("2d");
+      ctx.scale(scale, scale);
+      // 切到全局上下文
+      window.battleCanvas = c;
+      window.battleContext = ctx;
+      // 透明背景（图鉴用浅色底）
+      ctx.clearRect(0, 0, RW, RH);
+      drawFn(arg);
+      // 还原
+      window.battleCanvas = renderCanvas;
+      window.battleContext = renderCtx;
+      return c;
+    }
+
+    function addCard(container, title, tag, canvas) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.appendChild(canvas);
+      const info = document.createElement("div");
+      info.className = "info";
+      const nm = document.createElement("div");
+      nm.className = "name"; nm.textContent = title;
+      const tg = document.createElement("div");
+      tg.className = "tag"; tg.textContent = tag;
+      info.appendChild(nm); info.appendChild(tg);
+      card.appendChild(info);
+      container.appendChild(card);
+    }
+
+    // ============ 英雄清单：scenarioId -> 英雄名 + 绘制函数 ============
+    const heroList = [
+      { id: "wusheng",    name: "关羽",   draw: p => drawGuanyu(p) },
+      { id: "changban",   name: "赵云",   draw: p => drawZhaoyun(p) },
+      { id: "hulaoguan",  name: "刘备",   draw: p => drawLiubei(p) },
+      { id: "chibi",      name: "周瑜",   draw: p => drawZhouyu(p) },
+      { id: "danao",      name: "孙悟空", draw: p => drawSunwukong(p) },
+    ];
+
+    // ============ Boss 清单 ============
+    const bossList = [
+      { id: "wusheng",    name: "华雄",   draw: b => drawHuaxiong(b) },
+      { id: "changban",   name: "张郃",   draw: b => drawZhanghe(b) },
+      { id: "hulaoguan",  name: "吕布",   draw: b => drawLvbu(b) },
+      { id: "chibi",      name: "曹操",   draw: b => drawCaoCao(b) },
+      { id: "danao",      name: "哪吒",   draw: b => drawNezha(b) },
+      { id: "baigujing",  name: "白骨精", draw: b => drawBaigujing(b) },
+      { id: "huoyanshan", name: "牛魔王", draw: b => drawNiuMowang(b) },
+      { id: "shituoling", name: "大鹏金翅雕", draw: b => drawDapeng(b) },
+    ];
+
+    // ============ 小怪清单（按关卡武器类型） ============
+    const mobList = [
+      { id: "wusheng",    name: "小怪·长枪",   weapon: "gun" },
+      { id: "changban",   name: "小怪·长枪",   weapon: "gun" },
+      { id: "hulaoguan",  name: "小怪·戟",     weapon: "ji" },
+      { id: "chibi",      name: "小怪·刀盾",   weapon: "shield" },
+      { id: "danao",      name: "小怪·长枪",   weapon: "gun" },
+      { id: "baigujing",  name: "小怪·骨棒",   weapon: "club" },
+      { id: "huoyanshan", name: "小怪·钢叉",   weapon: "trident" },
+      { id: "shituoling", name: "小怪·狼牙棒", weapon: "mace" },
+    ];
+
+    // ============ 其他单位 ============
+    const otherList = [
+      { name: "张飞（AI队友）", draw: a => drawZhangfei(a) },
+      { name: "骑兵（张郃召唤）", draw: c => drawCavalry(c) },
+      { name: "赤兔马（吕布）", draw: c => drawChitu(c) },
+    ];
+
+    const heroesEl = document.getElementById("heroes");
+    const bossesEl = document.getElementById("bosses");
+    const mobsEl = document.getElementById("mobs");
+    const othersEl = document.getElementById("others");
+
+    // 渲染英雄
+    heroList.forEach(h => {
+      window.battle = makeBattle(h.id);
+      const c = renderChar(h.draw, window.battle.player, 2);
+      addCard(heroesEl, h.name, "英雄 · " + (SCENARIOS.find(s=>s.id===h.id)?.name || h.id), c);
+    });
+
+    // 渲染 Boss
+    bossList.forEach(b => {
+      window.battle = makeBattle(b.id);
+      window.battle.boss.hp = 1; window.battle.boss.maxHp = 1;
+      const c = renderChar(b.draw, window.battle.boss, 2);
+      addCard(bossesEl, b.name, "BOSS · " + (SCENARIOS.find(s=>s.id===b.id)?.name || b.id), c);
+    });
+
+    // 渲染小怪
+    mobList.forEach(m => {
+      window.battle = makeBattle(m.id);
+      // 构造一个小怪对象
+      const mob = {
+        x: 480, y: 350, facing: -1, hp: 30, maxHp: 30,
+        attacking: 0, walk: 0, weaponType: m.weapon,
+        hitCooldown: 0, stun: 0, chain: false, slowTimer: 0, slowFactor: 1,
+      };
+      const c = renderChar(mo => drawMob(mo), mob, 2);
+      addCard(mobsEl, m.name, "小怪 · " + (SCENARIOS.find(s=>s.id===m.id)?.name || m.id), c);
+    });
+
+    // 渲染其他单位
+    otherList.forEach(o => {
+      window.battle = makeBattle("hulaoguan");
+      const arg = { x: 480, y: 350, facing: -1, hp: 1, maxHp: 1, attacking: 0, walk: 0, name: "张飞" };
+      const c = renderChar(o.draw, arg, 2);
+      addCard(othersEl, o.name, "其他单位", c);
+    });
+  </script>
+</body>
+</html>

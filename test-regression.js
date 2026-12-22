@@ -854,7 +854,7 @@ suite("挑战模式（副本对战）", () => {
     const doc = env.document;
     doc.getElementById("challenge-button").click();
     const list = doc.getElementById("scenario-list");
-    assert(list.children.length === 2, "应有 2 个章节卡（三国 + 西游）");
+    assert(list.children.length === 3, "应有 3 个章节卡（三国 + 西游 + 水浒）");
     // 旧存档无通关记录，三国章节卡应显示 0/4 关已通关
     let sawClear = false;
     for (const c of list.children[0].children) {
@@ -992,7 +992,7 @@ suite("挑战模式（副本对战）", () => {
   test("S11 主角实力梯度：三国三关 heroAttack/heroCrit 逐级增强", () => {
     // 三国前三关（武圣/长坂/虎牢）主角攻击 12 < 16 < 22 递进
     const atk = [...allCode.matchAll(/heroAttack:\s*(\d+)/g)].map((m) => Number(m[1]));
-    assert(atk.length === 8, `应有 8 个关卡 heroAttack 配置（4 三国 + 4 西游），实际 ${atk.length}`);
+    assert(atk.length === 12, `应有 12 个关卡 heroAttack 配置（4 三国 + 4 西游 + 4 水浒），实际 ${atk.length}`);
     assert(atk[0] < atk[1] && atk[1] < atk[2], `三国前三关攻击应逐级增强，实际 [${atk[0]}, ${atk[1]}, ${atk[2]}]`);
     const crit = [...allCode.matchAll(/heroCritRate:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     assert(crit[0] < crit[1] && crit[1] < crit[2], `三国前三关暴击率应逐级增强，实际 [${crit[0]}, ${crit[1]}, ${crit[2]}]`);
@@ -1037,7 +1037,7 @@ suite("挑战模式（副本对战）", () => {
     const doc = env.document;
     doc.getElementById("challenge-button").click();
     const list = doc.getElementById("scenario-list");
-    assert(list.children.length === 2, "应有 2 个章节卡（三国 + 西游）");
+    assert(list.children.length === 3, "应有 3 个章节卡（三国 + 西游 + 水浒）");
     // 西游章节（第 2 个）应独立开放（不依赖通关三国）
     assert(!list.children[1].className.includes("locked"), "西游章节应独立开放，无需通关三国");
     list.children[1].click();
@@ -1076,6 +1076,106 @@ suite("挑战模式（副本对战）", () => {
     expectNoThrow(() => {
       for (let i = 0; i < 3000; i++) { doc.step(); if (i % 5 === 0) kb.key("keydown", "Space"); }
     });
+  });
+
+  /* 水浒专项：水浒传大副本（第 3 章） */
+  // 统一构造「无通关记录」存档，并在脚本加载前绑定键盘事件（否则 keydown 监听不会生效）。
+  function startShuihuEnv() {
+    const env = buildEnv(html, {
+      storageInitial: {
+        "rough-run-save-v1": JSON.stringify({ coins: 0, items: { flight: 0, double: 0 }, bests: {}, battles: {} })
+      }
+    });
+    const kb = bindWindowEvents(env.sandbox);
+    runPageScripts(env.sandbox, scripts);
+    return { env, kb, doc: env.document };
+  }
+
+  // 从「已开始」的战斗推进：清剿小怪 → Boss 阶段 → 压低血量触发狂暴 → 执行狂暴机制 + Q/E 技能。
+  // 返回 read(expr)：在 vm 上下文内求值以读取战斗状态。
+  function driveBattleToEnrage(env, kb, doc) {
+    const read = (expr) => vm.runInContext(expr, env.sandbox);
+    // 阶段一：清剿小怪直至进入 Boss 阶段（覆盖小怪陆续刷出、击杀、升级）
+    for (let i = 0; i < 6000; i++) {
+      doc.step();
+      if (i % 5 === 0) kb.key("keydown", "Space");
+      if (i % 120 === 0) kb.key("keydown", "KeyQ");
+      if (i % 180 === 0) kb.key("keydown", "KeyE");
+      if (read('battle && battle.stage === "boss"')) break;
+    }
+    assert(read('battle && battle.stage') === "boss", "应推进至 Boss 阶段（小怪清剿完成）");
+    // 压低 Boss 血量至 50% 以下，保证下一击命中即触发「真实」狂暴初始化（规避随机时长波动）
+    vm.runInContext('battle.boss.hp = Math.floor(battle.boss.maxHp * 0.45);', env.sandbox);
+    // 阶段二：面向并追击 Boss（部分 Boss 会绕后/保持距离），命中触发狂暴；继续推进执行狂暴机制 + 技能
+    for (let i = 0; i < 3000; i++) {
+      doc.step();
+      if (i % 4 === 0) kb.key("keydown", "Space");
+      if (i % 90 === 0) kb.key("keydown", "KeyQ");
+      if (i % 150 === 0) kb.key("keydown", "KeyE");
+      vm.runInContext('if (battle && battle.stage === "boss" && battle.boss.hp > 0) { const b = battle.boss, p = battle.player; p.facing = b.x >= p.x ? 1 : -1; p.moveDir = b.x >= p.x ? 1 : -1; }', env.sandbox);
+    }
+    assert(read('battle && battle.boss.enraged') === true, "Boss 应触发狂暴");
+    return read;
+  }
+
+  test("S17 水浒章节存在性与解锁链：theme=jade、四关顺序与逐关解锁正确", () => {
+    // 静态：水浒章节 theme 为 jade，且四关按 3-1~3-4 顺序声明
+    assert(/id: "shuihu"[\s\S]*?theme: "jade"/.test(allCode), "水浒章节 theme 应为 jade");
+    const shuihuIds = ["jingyanggang", "shanshenmiao", "zhujiazhuang", "leitai"];
+    const pos = shuihuIds.map((id) => allCode.indexOf('id: "' + id + '"'));
+    assert(pos.every((p) => p >= 0), "水浒四关 id 应全部存在");
+    assert(pos[0] < pos[1] && pos[1] < pos[2] && pos[2] < pos[3], "水浒四关应按 3-1→3-4 顺序声明");
+    // 静态：解锁链 3-1 unlockBy=null → 3-2 需景阳冈 → 3-3 需山神庙 → 3-4 需祝家庄
+    assert(/id: "jingyanggang"[\s\S]*?unlockBy: null/.test(allCode), "3-1 景阳冈应无前置解锁");
+    assert(/id: "shanshenmiao"[\s\S]*?unlockBy: "jingyanggang"/.test(allCode), "3-2 山神庙应需通关景阳冈");
+    assert(/id: "zhujiazhuang"[\s\S]*?unlockBy: "shanshenmiao"/.test(allCode), "3-3 祝家庄应需通关山神庙");
+    assert(/id: "leitai"[\s\S]*?unlockBy: "zhujiazhuang"/.test(allCode), "3-4 擂台应需通关祝家庄");
+    // DOM：进入水浒章节，验证章节卡主题与空存档下 3-1 解锁、3-2~3-4 锁定
+    const { doc } = startShuihuEnv();
+    doc.getElementById("challenge-button").click();
+    const list = doc.getElementById("scenario-list");
+    assert(list.children.length === 3, "应有 3 个章节卡（三国 + 西游 + 水浒）");
+    const shuihuCard = list.children[2];
+    assert(shuihuCard.getAttribute("data-theme") === "jade", "水浒章节卡 data-theme 应为 jade");
+    shuihuCard.click();
+    assert(list.children.length === 4, "水浒章节应有 4 个关卡卡");
+    assert(!list.children[0].className.includes("locked"), "3-1 景阳冈应默认解锁");
+    assert(list.children[1].className.includes("locked"), "3-2 山神庙在未通关景阳冈时应锁定");
+    assert(list.children[2].className.includes("locked"), "3-3 祝家庄在未通关山神庙时应锁定");
+    assert(list.children[3].className.includes("locked"), "3-4 擂台在未通关祝家庄时应锁定");
+  });
+
+  test("S18 水浒第一关（景阳冈打虎）专项：Boss/英雄数值与狂暴 menghu 全流程不抛错", () => {
+    const { env, kb, doc } = startShuihuEnv();
+    doc.getElementById("challenge-button").click();
+    const list = doc.getElementById("scenario-list");
+    list.children[2].click();   // 进入水浒章节
+    list.children[0].click();   // 3-1 景阳冈（默认解锁）
+    // 入口状态核对
+    assert(doc.getElementById("battle-hero-name").textContent.includes("武松"), "英雄应为武松");
+    assert(doc.getElementById("battle-boss-name").textContent.includes("吊睛白额大虫"), "Boss 应为吊睛白额大虫");
+    assert(doc.getElementById("battle-player-hp-text").textContent.includes("6800"), "英雄血量应为 6800");
+    assert(doc.getElementById("battle-boss-hp-text").textContent.includes("32000"), "Boss 血量应为 32000");
+    // 推进全流程（清小怪 → Boss → 狂暴 menghu），驱动过程不抛错并确认进入狂暴
+    const read = driveBattleToEnrage(env, kb, doc);
+    assert(read('battle.config.enrageType') === "menghu", "景阳冈狂暴类型应为 menghu");
+  });
+
+  test("S19 水浒四关全流程冒烟：逐关推进覆盖 menghu/xuesha/pantuolu/leitai 四种狂暴", () => {
+    const { env, kb, doc } = startShuihuEnv();
+    const cases = [
+      ["jingyanggang", "menghu", "武松"],
+      ["shanshenmiao", "xuesha", "林冲"],
+      ["zhujiazhuang", "pantuolu", "宋江"],
+      ["leitai", "leitai", "燕青"],
+    ];
+    for (const [id, enrageType, hero] of cases) {
+      // 直接调用 startScenario（函数声明暴露在 sandbox 全局对象上），绕过关卡解锁逐关冒烟
+      env.sandbox.startScenario(id);
+      assert(doc.getElementById("battle-hero-name").textContent.includes(hero), id + " 英雄应为 " + hero);
+      const read = driveBattleToEnrage(env, kb, doc);
+      assert(read('battle.config.enrageType') === enrageType, id + " 狂暴类型应为 " + enrageType);
+    }
   });
 
 });
