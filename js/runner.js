@@ -7,6 +7,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
       const PIXELS_PER_METER = 3.2;
       const FLIGHT_ALTITUDE = 120;              // 飞行器升空高度（距地面 px）
       const FLIGHT_LIFT_SPEED = 260;            // 起飞/降落的高度变化速度 px/s
+      const FLIGHT_LAND_INVINCIBLE = 0.6;       // 落地后无敌时长（秒），避免落地即撞
       const canvas = document.getElementById("game-canvas");
       const context = canvas.getContext("2d");
       const battleCanvas = document.getElementById("battle-canvas");
@@ -243,7 +244,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
           playerY: 0, verticalSpeed: 0, duckUntil: 0, obstacles: [], coins: [], particles: [],
           nextObstacle: 0, nextCoin: 280, doubleUntil: 0,
           flightRemaining: 0, flightStoredSpeed: 0, flightCooldownUntil: 0, doubleCooldownUntil: 0,
-          flightActive: false, flightAltitude: 0
+          flightActive: false, flightAltitude: 0, landInvincibleUntil: 0
         };
         spawnObstacle(true);
         document.getElementById("game-message").classList.remove("show");
@@ -256,10 +257,12 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
 
       function jump() {
         if (!game?.running || game.playerY !== 0 || game.elapsed < game.duckUntil) return;
+        if (game.flightActive) return;   // 飞行中禁止跳跃
         game.verticalSpeed = 400;
       }
       function duck(active) {
         if (!game?.running) return;
+        if (game.flightActive) return;   // 飞行中禁止下蹲
         // 禁止空中下蹲：跳跃/滞空时（脚未着地）不允许进入下蹲
         if (active && (game.playerY > 0 || game.verticalSpeed > 0)) return;
         game.duckUntil = active ? Infinity : game.elapsed;
@@ -311,6 +314,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
       }
       function hitObstacle(obstacle) {
         if (game.flightActive) return false;
+        if (game.elapsed < game.landInvincibleUntil) return false;   // 落地无敌时间
         const nearPlayer = obstacle.x < 160 && obstacle.x + obstacle.w > 130;
         if (!nearPlayer) return false;
         const jumping = game.playerY > obstacle.h + 6;
@@ -404,11 +408,14 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
             game.flightAltitude = Math.min(FLIGHT_ALTITUDE, game.flightAltitude + FLIGHT_LIFT_SPEED * dt);
           }
           game.flightRemaining -= travel;
-          const safeAhead = game.obstacles.every(obstacle => obstacle.x > 140 + 5 * PIXELS_PER_METER || obstacle.x + obstacle.w < 110);
-          if (game.flightRemaining <= 0 && safeAhead) {
+          if (game.flightRemaining <= 0) {
             game.flightRemaining = 0;
             game.flightActive = false;
             game.speed = game.flightStoredSpeed;
+            // 落地安全：清除紧邻前方的第一个障碍物，并给一段落地无敌时间
+            const near = game.obstacles.filter(obstacle => obstacle.x < 220 && obstacle.x + obstacle.w > 110);
+            if (near.length) game.obstacles.splice(game.obstacles.indexOf(near[0]), 1);
+            game.landInvincibleUntil = game.elapsed + FLIGHT_LAND_INVINCIBLE;
             showToast("安全落地，已恢复起飞前速度。");
           }
         } else if (game.flightAltitude > 0) {
