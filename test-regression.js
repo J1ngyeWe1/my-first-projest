@@ -307,7 +307,7 @@ function buildEnv(html, { storageInitial, storageThrows } = {}) {
   for (const id of ids) document.register(id, new FakeElement("div", id));
 
   // 视图切换（showView 用 .view 集合 + classList.toggle("active")）
-  const VIEW_IDS = ["home-view", "runner-hub-view", "challenge-view", "battle-view", "leaderboard-view", "shop-view", "game-view"];
+  const VIEW_IDS = ["home-view", "runner-hub-view", "challenge-view", "battle-view", "leaderboard-view", "shop-view", "game-view", "trial-hub-view", "trial-view", "talent-view"];
   for (const id of VIEW_IDS) {
     const el = document.getElementById(id);
     el._view = true;
@@ -331,7 +331,7 @@ function buildEnv(html, { storageInitial, storageThrows } = {}) {
   }
 
   // canvas 元素需要带 getContext 与 width/height
-  for (const cid of ["game-canvas", "battle-canvas"]) {
+  for (const cid of ["game-canvas", "battle-canvas", "trial-canvas"]) {
     const el = document.getElementById(cid);
     el.width = 960;
     el.height = 440;
@@ -421,7 +421,7 @@ const html = fs.readFileSync(HTML_PATH, "utf8");
 
 // 模块化后：JS 拆分为 js/ 下 5 个文件，按依赖顺序加载。
 // scripts 数组按此顺序存放各模块源码，供 runPageScripts 依序执行。
-const JS_MODULES = ["audio.js", "battle.js", "runner.js", "draw.js", "main.js"];
+const JS_MODULES = ["audio.js", "battle.js", "runner.js", "draw.js", "trial.js", "main.js"];
 const scripts = JS_MODULES.map((f) => fs.readFileSync(path.join(ROOT, "js", f), "utf8"));
 // 全部源码拼接，供需要静态正则断言（如 SCENARIOS 数值）的用例使用。
 const allCode = scripts.join("\n");
@@ -1178,6 +1178,89 @@ suite("挑战模式（副本对战）", () => {
     }
   });
 
+});
+
+/* 20. 英雄试炼模式（轻肉鸽） */
+suite("英雄试炼模式", () => {
+  function startTrialEnv(storageInitial) {
+    const env = buildEnv(html, { storageInitial: storageInitial || {} });
+    const kb = bindWindowEvents(env.sandbox);
+    runPageScripts(env.sandbox, scripts);
+    return { env, kb, doc: env.document };
+  }
+
+  test("T1 试炼存档默认值与天赋/角色解锁逻辑", () => {
+    const { env } = startTrialEnv();
+    const read = (e) => vm.runInContext(e, env.sandbox);
+    // 默认存档字段
+    assert(read("trialSave.trialCoins") === 0, "默认试炼币应为 0");
+    assert(JSON.stringify(read("trialSave.unlockedHeroes")) === JSON.stringify(["guanyu", "wusong", "sunwukong"]), "默认应解锁 3 初始角色");
+    assert(read("trialSave.endlessUnlocked") === false, "默认无尽应未解锁");
+    assert(read("trialSave.bestRound") === 0, "默认 bestRound 应为 0");
+    assert(read("Object.keys(trialSave.talents).length") === 0, "默认应无已解锁天赋");
+    // 角色解锁：0 币失败
+    assert(env.sandbox.unlockHero("zhaoyun") === false, "0 币不应解锁赵云");
+    vm.runInContext("trialSave.trialCoins = 300", env.sandbox);
+    assert(env.sandbox.unlockHero("zhaoyun") === true, "有币应解锁赵云");
+    assert(read("trialSave.trialCoins") === 200, "解锁赵云应扣 100 币");
+    assert(read("trialSave.unlockedHeroes.includes('zhaoyun')") === true, "赵云应在已解锁列表");
+    // 天赋：无前置解锁失败 → 有前置解锁成功
+    assert(env.sandbox.unlockTalent("pojun_l2") === false, "无前置应解锁失败");
+    assert(env.sandbox.unlockTalent("pojun_l1") === true, "破军之锋应解锁成功");
+    assert(read("trialSave.talents.pojun_l1") === true, "天赋标记应为 true");
+    assert(read("trialSave.trialCoins") === 180, "解锁破军之锋应扣 20 币");
+    assert(env.sandbox.unlockTalent("pojun_l2") === true, "有前置后可解锁 L2");
+  });
+
+  test("T2 startTrial 数值正确，推进 5 波+Boss+守护不抛错", () => {
+    const { env, kb, doc } = startTrialEnv();
+    const read = (e) => vm.runInContext(e, env.sandbox);
+    env.sandbox.startTrial("guanyu");
+    assert(read("trial && trial.hero.id") === "guanyu", "英雄应为关羽");
+    assert(read("trial.player.hp") === 500, "关羽初始生命应为 500");
+    assert(read("trial.player.attack") === 100, "关羽初始攻击应为 100");
+    assert(read("trial.player.critDamage") === 110, "关羽暴伤应为 110%");
+    assert(read("trial.player.critRate") === 20, "基础暴击率应为 20%");
+    assert(read("trial.round") === 1 && read("trial.wave") === 1, "应从第 1 轮第 1 波开始");
+    assert(read("trial.mobs.length") === 10, "每波应有 10 只小怪");
+    assert(read("trial.stage") === "mobs", "开局应为 mobs 阶段");
+    assert(read("trial.player.skillsUnlocked[0]") === false, "开局 Q 应锁定");
+
+    // 助战：高生命避免自然死亡，压低 Boss 血量加速推进
+    vm.runInContext("trial.player.maxHp = 999999; trial.player.hp = 999999", env.sandbox);
+    let roundsCompleted = 0;
+    for (let i = 0; i < 20000; i++) {
+      doc.step();
+      if (i % 4 === 0) kb.key("keydown", "Space");
+      if (read("trial && trial.pending")) vm.runInContext("trialResolvePending()", env.sandbox);
+      if (read("trial && trial.stage === 'boss' && trial.boss && trial.boss.hp > trial.boss.maxHp * 0.5")) {
+        vm.runInContext("trial.boss.hp = 1", env.sandbox);
+      }
+      const kills = read("trial && trial.bossKillsThisRun") || 0;
+      if (kills > roundsCompleted) roundsCompleted = kills;
+      if (roundsCompleted >= 1 && (read("trial && trial.guardians.length") || 0) >= 1) break;
+    }
+    assert(read("trial && trial.bossKillsThisRun") >= 1, "应至少击败 1 个 Boss");
+    assert((read("trial && trial.guardians.length") || 0) >= 1, "击败 Boss 后应获得守护");
+    assert(read("trialSave.trialCoins") === 50, "第 1 轮 Boss 应产出 50 试炼币");
+    assert(read("trial && trial.round") >= 2, "守护选择后应进入第 2 轮");
+  });
+
+  test("T3 试炼币产出与无尽解锁逻辑", () => {
+    const { env } = startTrialEnv();
+    const read = (e) => vm.runInContext(e, env.sandbox);
+    assert(read("trialCoinReward(1)") === 50, "第 1 轮应 50 币");
+    assert(read("trialCoinReward(5)") === 90, "第 5 轮应 90 币");
+    assert(read("trialCoinReward(6)") === 100, "无尽第 6 轮应 100 币");
+    assert(read("trialCoinReward(7)") === 110, "无尽第 7 轮应 110 币");
+    // 未解锁无尽时，startTrial endless 被拒绝
+    env.sandbox.startTrial("guanyu", "endless");
+    assert(read("trial === null || trial.mode !== 'endless'"), "未解锁无尽时应拒绝进入无尽");
+    // 解锁后进入无尽
+    vm.runInContext("trialSave.endlessUnlocked = true", env.sandbox);
+    env.sandbox.startTrial("guanyu", "endless");
+    assert(read("trial && trial.mode") === "endless", "解锁后应可进入无尽");
+  });
 });
 
 /* ------------------------------------------------------------------ */

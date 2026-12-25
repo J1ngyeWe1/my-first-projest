@@ -35,6 +35,12 @@
               <span class="mode-card-sub">名著对战 · 一卷一英雄</span>
               <span class="mode-card-go">进入副本大厅 →</span>
             </button>
+            <button class="mode-card" id="trial-button">
+              <span class="mode-card-icon">✦</span>
+              <span class="mode-card-title">试炼</span>
+              <span class="mode-card-sub">英雄试炼 · 天赋养成 · 无尽冲榜</span>
+              <span class="mode-card-go">进入英雄试炼 →</span>
+            </button>
           </div>
         </div>
         <div class="home-art" aria-label="群英列传英雄卷轴插画">
@@ -146,6 +152,104 @@
       </div>
     </section>
 
+    <section class="view" id="trial-hub-view">
+      <div class="page-head"><div><div class="eyebrow">TRIAL / 英雄试炼</div><h2>英雄试炼</h2></div><div style="display:flex;align-items:center;gap:14px"><span class="shop-wallet">◈ <span id="trial-hub-coins">0</span></span><button class="button back-button" data-home aria-label="返回主界面" title="返回主界面">←</button></div></div>
+      <p class="scenario-intro">选角色 → 清 5 波小怪 → 随机 Boss → 守护三选一，通关 5 轮解锁无尽模式。局内强化清空重开，天赋与角色永久保留。</p>
+      <div class="hub-grid">
+        <div class="hub-panel">
+          <h3>开始试炼</h3>
+          <p class="hub-note">选择已解锁角色进入试炼。每局产出试炼币，反哺天赋树与角色解锁。</p>
+          <div class="stat-row"><span>最高通关轮次</span><strong id="trial-hub-best">0 / 5 轮</strong></div>
+          <div class="stat-row"><span>无尽最高轮次</span><strong id="trial-hub-endless">无尽最高 0 轮</strong></div>
+          <div class="mode-panel-actions">
+            <button class="button primary" id="trial-start-button">▶ 选择角色</button>
+            <button class="button" id="trial-talent-button">✦ 天赋（永久加成）</button>
+            <button class="button coral" id="trial-endless-button">🔒 无尽模式（通关 5 轮解锁）</button>
+          </div>
+        </div>
+        <div class="hub-panel">
+          <h3>角色</h3>
+          <p class="hub-note">点击角色进入试炼；锁定角色用试炼币解锁。</p>
+          <div class="trial-hero-grid" id="trial-hub-heroes"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="talent-view">
+      <div class="page-head"><div><div class="eyebrow">TALENT / 天赋</div><h2>天赋树</h2></div><div style="display:flex;align-items:center;gap:14px"><span class="shop-wallet">◈ <span id="talent-coins">0</span></span><button class="button back-button" data-home aria-label="返回主界面" title="返回主界面">←</button></div></div>
+      <p class="scenario-intro">四流派五层天赋，逐层解锁，永久加成，对所有角色与所有试炼局生效。</p>
+      <div class="talent-tree" id="talent-list"></div>
+    </section>
+
+    <section class="view battle-view" id="trial-view">
+      <div class="battle-hud">
+        <div class="battle-title">
+          <span class="eyebrow" id="trial-scenario">试炼 · 第 1 轮</span>
+          <strong id="trial-stage">第 1 轮 · 第 1 波</strong>
+        </div>
+        <div class="battle-hud-actions">
+          <button class="button back-button" id="trial-quit" aria-label="退出试炼" title="退出试炼">✕ 退出</button>
+        </div>
+      </div>
+      <div class="battle-canvas-wrap">
+        <canvas id="trial-canvas" width="960" height="440" aria-label="英雄试炼战斗场景"></canvas>
+        <div class="battle-overlay" id="trial-choice-overlay">
+          <div class="result-box">
+            <div class="eyebrow">TRIAL REWARD</div>
+            <h2 id="trial-choice-title">选择</h2>
+            <div class="trial-choice-options" id="trial-choice-options"></div>
+          </div>
+        </div>
+        <div class="battle-overlay" id="trial-result-overlay">
+          <div class="result-box">
+            <div class="eyebrow">TRIAL RESULT</div>
+            <h2 id="trial-result-title">试炼结束</h2>
+            <div class="result-score" id="trial-result-detail">止步于第 1 轮</div>
+            <div class="result-best" id="trial-result-stats"></div>
+            <div class="result-actions">
+              <button class="button primary" id="trial-endless-next" hidden>♾ 进入无尽模式</button>
+              <button class="button primary" id="trial-retry">↻ 再来一局</button>
+              <button class="button" id="trial-home">⌂ 回到主界面</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="battle-panels">
+        <div class="battle-status">
+          <div class="fighter-stat">
+            <div class="fighter-name"><span id="trial-hero-name">关羽</span></div>
+            <div class="hp-bar"><div class="hp-fill" id="trial-hero-hp" style="width:100%"></div><span class="hp-text" id="trial-hero-hp-text">500 / 500</span></div>
+          </div>
+          <div class="fighter-stat boss-stat">
+            <div class="fighter-name" id="trial-boss-name">—</div>
+            <div class="hp-bar boss"><div class="hp-fill" id="trial-boss-hp" style="width:0%"></div><span class="hp-text" id="trial-boss-hp-text">—</span></div>
+          </div>
+        </div>
+        <div class="battle-info">
+          <div class="info-cell"><small>轮次 · 波次</small><strong id="trial-wave">1 / 5</strong></div>
+          <div class="info-cell"><small>攻击力</small><strong id="trial-atk">100</strong></div>
+          <div class="info-cell"><small>暴击率</small><strong id="trial-crit">20%</strong></div>
+          <div class="info-cell"><small>暴击伤害</small><strong id="trial-critdmg">110%</strong></div>
+          <div class="info-cell"><small>技能伤害</small><strong id="trial-skilldmg">+0%</strong></div>
+          <div class="info-cell"><small>本局试炼币</small><strong id="trial-coins-run">0</strong></div>
+        </div>
+        <div class="battle-controls">
+          <div class="key-hint"><span><kbd>A</kbd>/<kbd>←</kbd> 左移</span><span><kbd>D</kbd>/<kbd>→</kbd> 右移</span><span><kbd>W</kbd>/<kbd>↑</kbd> 跳跃</span><span><kbd>J</kbd>/<kbd>Space</kbd> 挥刀</span><span><kbd>Q</kbd>/<kbd>E</kbd> 技能</span></div>
+          <div class="skill-bar" id="trial-skill-bar"></div>
+        </div>
+        <div class="trial-passives">
+          <div class="info-cell"><small>局内强化</small><strong id="trial-buff-list"></strong></div>
+          <div class="info-cell"><small>守护</small><strong id="trial-guardians"></strong></div>
+        </div>
+        <div class="touch-controls">
+          <button id="trial-touch-left" aria-label="左移"><span class="tc-icon">◀</span><span class="tc-label">左移</span></button>
+          <button id="trial-touch-jump" aria-label="跳跃"><span class="tc-icon">⬆</span><span class="tc-label">跳跃</span></button>
+          <button id="trial-touch-attack" aria-label="挥刀" class="tc-accent"><span class="tc-icon">⚔</span><span class="tc-label">挥刀</span></button>
+          <button id="trial-touch-right" aria-label="右移"><span class="tc-icon">▶</span><span class="tc-label">右移</span></button>
+        </div>
+      </div>
+    </section>
+
     <section class="view" id="leaderboard-view">
       <div class="page-head"><div><div class="eyebrow">GLOBAL RANKING</div><h2>跑者榜</h2></div><div style="display:flex;align-items:center;gap:10px"><button class="button back-button" id="clear-board" title="清空本地排行榜纪录">清空榜单</button><button class="button back-button" data-runner-hub aria-label="返回跑酷大厅" title="返回跑酷大厅">←</button></div></div>
       <div class="table-head"><span>名次</span><span>跑者</span><span class="leader-score">最佳距离</span></div>
@@ -180,6 +284,7 @@
   <script src="js/battle.js"></script>
   <script src="js/runner.js"></script>
   <script src="js/draw.js"></script>
+  <script src="js/trial.js"></script>
   <script src="js/main.js"></script>
 
 </body>

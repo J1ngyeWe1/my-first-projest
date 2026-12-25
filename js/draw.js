@@ -3898,4 +3898,681 @@ function drawBattle() {
         battleContext.restore();
       }
 
+      // ============================================================
+      //  英雄试炼 · 五大守护视觉特效（Canvas 2D，仅供 js/trial.js 调用）
+      //  ------------------------------------------------------------
+      //  调用约定（工程侧传守护状态对象 g）：
+      //    g.type    "thunder" | "fire" | "wind" | "wood" | "earth"
+      //    g.x,g.y   主角中心坐标（可选；缺省回退 battle.player）
+      //    g.time    动画秒表（可选；缺省回退 battle.elapsed）
+      //    g.level   守护等级（可选；默认 1，按等级放大光效规模）
+      //    g.facing  朝向（木之守护等需要；缺省回退 battle.player.facing）
+      //  五行色彩语言：雷=蓝白 / 火=橙红 / 风=青白 / 木=翠绿 / 土=黄褐
+      //  仅新增，不改动副本绘制；统一绘制到 battleContext（与副本共用画布）。
+      //  建议绘制顺序：背景 → 守护（贴身层）→ 主角 → 守护（落雷/扦插层）→ 粒子。
+      // ============================================================
+
+      // 取守护中心点（优先 g，回退 battle.player，再回退画布中心/地面）
+      function trialCenter(g) {
+        const p = (typeof battle !== "undefined" && battle && battle.player) ? battle.player : null;
+        const x = (g && g.x != null) ? g.x : (p ? p.x : battleCanvas.width / 2);
+        const y = (g && g.y != null) ? g.y : (p ? p.y : BATTLE_GROUND);
+        return { x: x, y: y };
+      }
+      // 取动画秒表（优先 g.time，回退 battle.elapsed）
+      function trialTime(g) {
+        if (g && g.time != null) return g.time;
+        if (typeof battle !== "undefined" && battle && battle.elapsed != null) return battle.elapsed;
+        return 0;
+      }
+      // 守护等级（默认 1）
+      function trialLevel(g) { return (g && g.level) || 1; }
+      // 确定性伪随机：无需状态数组时，用 (n, seed) 生成稳定抖动的 0..1
+      function trialRand(n, seed) {
+        const s = Math.sin(n * 12.9898 + (seed || 0) * 78.233) * 43758.5453;
+        return s - Math.floor(s);
+      }
+
+      // 统一分发入口：按 g.type 路由到对应守护特效（工程可在渲染循环里直接调此函数）
+      function drawTrialGuard(g) {
+        if (!g) return;
+        switch (g.type) {
+          case "thunder": drawThunderGuard(g); break;
+          case "fire":    drawFireGuard(g); break;
+          case "wind":    drawWindGuard(g); break;
+          case "wood":    drawWoodGuard(g); break;
+          case "earth":   drawEarthGuard(g); break;
+        }
+      }
+
+      // —— 雷之守护：主角四周随机落点的蓝白分叉闪电（高额直伤感）——
+      // g.bolts：[{x,y,life,seed}] 落雷列表；无状态则按秒表生成演示雷
+      function drawThunderGuard(g) {
+        const c = trialCenter(g);
+        const t = trialTime(g);
+        const lv = trialLevel(g);
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+
+        // 1) 电场氛围（主角四周蓝白蓄能光晕，脉冲 + 静电粒子环）
+        const auraR = 150 + lv * 10 + Math.sin(t * 6) * 8;
+        const aura = battleContext.createRadialGradient(c.x, c.y - 40, 10, c.x, c.y - 40, auraR);
+        aura.addColorStop(0, "rgba(190,225,255,.30)");
+        aura.addColorStop(.6, "rgba(130,180,255,.12)");
+        aura.addColorStop(1, "rgba(130,180,255,0)");
+        battleContext.fillStyle = aura;
+        battleContext.beginPath(); battleContext.arc(c.x, c.y - 40, auraR, 0, Math.PI * 2); battleContext.fill();
+
+        // 蓄能电弧（围绕主角打转的细小电弧，闪烁跳跃）
+        battleContext.strokeStyle = "rgba(190,225,255,.55)";
+        battleContext.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          const a = t * 5 + i * (Math.PI * 2 / 3);
+          const rx = c.x + Math.cos(a) * 70;
+          const ry = c.y - 40 + Math.sin(a) * 40;
+          battleContext.beginPath();
+          battleContext.moveTo(rx, ry);
+          for (let s = 1; s <= 5; s++) {
+            battleContext.lineTo(
+              rx + Math.cos(a + s * 0.5) * 16 * trialRand(s, i) - 8,
+              ry + Math.sin(a + s * 0.5) * 12 * trialRand(s + 10, i) - 6
+            );
+          }
+          battleContext.stroke();
+        }
+
+        // 静电粒子（环绕的小光点，加法发光）
+        battleContext.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 10; i++) {
+          const a = t * 3.5 + i * (Math.PI * 2 / 10);
+          const px = c.x + Math.cos(a) * (90 + Math.sin(t * 8 + i) * 14);
+          const py = c.y - 40 + Math.sin(a) * 48;
+          const size = 1.5 + trialRand(i, 41) * 2.5;
+          battleContext.fillStyle = "rgba(180,220,255,.9)";
+          battleContext.beginPath(); battleContext.arc(px, py, size, 0, Math.PI * 2); battleContext.fill();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 2) 落雷（g.bolts；无状态则生成 3 道循环演示雷）
+        let bolts = g.bolts;
+        if (!bolts || !bolts.length) {
+          bolts = [];
+          for (let i = 0; i < 3; i++) {
+            const ph = (t * 0.6 + i * 0.37) % 1;
+            const ang = trialRand(i, 3) * Math.PI * 2;
+            const dist = 40 + trialRand(i, 7) * 150;
+            bolts.push({
+              x: c.x + Math.cos(ang) * dist,
+              y: c.y + Math.sin(ang) * 26,
+              life: 1 - ph,
+              seed: Math.floor(t * 2) + i,
+            });
+          }
+        }
+
+        // 闪电层用加法发光，让雷光更刺眼
+        battleContext.globalCompositeOperation = "lighter";
+        for (const b of bolts) {
+          if (!b) continue;
+          const life = Math.max(0, Math.min(1, b.life != null ? b.life : 1));
+          const seed = b.seed != null ? b.seed : 0;
+          const x0 = b.x != null ? b.x : c.x;
+          const y0 = b.y != null ? b.y : c.y;
+          const topY = y0 - 150 - trialRand(1, seed) * 40;
+
+          // 外层辉光
+          battleContext.globalAlpha = life * 0.5;
+          battleContext.strokeStyle = "#7fb8ff";
+          battleContext.lineWidth = 9;
+          trialLightningPath(x0, topY, x0, y0, seed);
+          // 中层亮白
+          battleContext.globalAlpha = life * 0.9;
+          battleContext.strokeStyle = "#dcefff";
+          battleContext.lineWidth = 3.8;
+          trialLightningPath(x0, topY, x0, y0, seed + 7);
+          // 内芯纯白
+          battleContext.globalAlpha = life;
+          battleContext.strokeStyle = "#ffffff";
+          battleContext.lineWidth = 1.7;
+          trialLightningPath(x0, topY, x0, y0, seed + 13);
+
+          // 落点冲击闪光
+          const flash = battleContext.createRadialGradient(x0, y0, 2, x0, y0, 34);
+          flash.addColorStop(0, "rgba(255,255,255,.95)");
+          flash.addColorStop(.4, "rgba(180,220,255,.55)");
+          flash.addColorStop(1, "rgba(180,220,255,0)");
+          battleContext.globalAlpha = life;
+          battleContext.fillStyle = flash;
+          battleContext.beginPath(); battleContext.arc(x0, y0, 34, 0, Math.PI * 2); battleContext.fill();
+
+          // 地面溅射电弧（带分叉）
+          battleContext.globalAlpha = life * 0.7;
+          battleContext.strokeStyle = "#9fd0ff";
+          battleContext.lineWidth = 2;
+          for (let k = 0; k < 5; k++) {
+            const a = trialRand(k, seed) * Math.PI * 2;
+            battleContext.beginPath();
+            battleContext.moveTo(x0, y0);
+            battleContext.lineTo(x0 + Math.cos(a) * 26, y0 + Math.sin(a) * 10 + 4);
+            battleContext.stroke();
+            // 溅射末梢小分叉
+            battleContext.globalAlpha = life * 0.4;
+            battleContext.lineWidth = 1;
+            battleContext.beginPath();
+            battleContext.moveTo(x0 + Math.cos(a) * 26, y0 + Math.sin(a) * 10 + 4);
+            battleContext.lineTo(x0 + Math.cos(a + 0.4) * 38, y0 + Math.sin(a + 0.4) * 14 + 2);
+            battleContext.stroke();
+            battleContext.globalAlpha = life * 0.7;
+            battleContext.lineWidth = 2;
+          }
+        }
+
+        // 全屏微闪（雷光映照全场）
+        battleContext.globalCompositeOperation = "lighter";
+        const flicker = Math.max(0, Math.sin(t * 2.4) * 0.5 + 0.5) * 0.08;
+        battleContext.fillStyle = "rgba(160,200,255," + flicker.toFixed(3) + ")";
+        battleContext.fillRect(0, 0, battleCanvas.width, battleCanvas.height);
+
+        battleContext.globalCompositeOperation = "source-over";
+        battleContext.globalAlpha = 1;
+        battleContext.restore();
+      }
+
+      // 雷辅助：绘制一段锯齿分叉闪电（末段随机分叉，更自然）
+      function trialLightningPath(x0, y0, x1, y1, seed) {
+        const segs = 8;
+        battleContext.beginPath();
+        battleContext.moveTo(x0, y0);
+        let px = x0, py = y0;
+        for (let i = 1; i <= segs; i++) {
+          const f = i / segs;
+          const bx = x0 + (x1 - x0) * f;
+          const by = y0 + (y1 - y0) * f;
+          const jitter = i < segs ? (trialRand(i, seed) * 2 - 1) * 26 : 0;
+          px = bx + jitter; py = by;
+          battleContext.lineTo(px, py);
+        }
+        battleContext.stroke();
+        // 主枝干中途分叉（旁支闪电）
+        battleContext.globalAlpha *= 0.5;
+        for (let k = 0; k < 2; k++) {
+          const fk = 0.35 + trialRand(k, seed + 31) * 0.35;
+          const sx = x0 + (x1 - x0) * fk + (trialRand(k, seed + 5) * 2 - 1) * 18;
+          const sy = y0 + (y1 - y0) * fk;
+          battleContext.beginPath();
+          battleContext.moveTo(sx, sy);
+          battleContext.lineTo(sx + (trialRand(k, seed + 9) * 2 - 1) * 22, sy + 30 + trialRand(k, seed + 17) * 24);
+          battleContext.stroke();
+        }
+      }
+
+      // —— 火之守护：主角贴身火盾（橙红火焰环 + 灼烧火苗）——
+      // g.active 护盾是否在免伤窗口内（缺省视为激活）；g.burnTargets：[{x,y,life}] 被灼烧的敌人
+      function drawFireGuard(g) {
+        const c = trialCenter(g);
+        const t = trialTime(g);
+        const lv = trialLevel(g);
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+
+        const cy = c.y - 46;                 // 火盾中心（躯干）
+        const active = (g && g.active != null) ? !!g.active : ((g && g.life != null) ? g.life > 0 : true);
+        const shieldR = 58 + lv * 4;
+
+        // 1) 火盾外圈（暖橙光晕）
+        const glow = battleContext.createRadialGradient(c.x, cy, 6, c.x, cy, shieldR + 26);
+        glow.addColorStop(0, "rgba(255,150,60,.5)");
+        glow.addColorStop(.55, "rgba(255,110,40,.25)");
+        glow.addColorStop(1, "rgba(255,110,40,0)");
+        battleContext.fillStyle = glow;
+        battleContext.beginPath(); battleContext.arc(c.x, cy, shieldR + 26, 0, Math.PI * 2); battleContext.fill();
+
+        // 2) 火盾火焰环（多层火焰舌，随秒表摇曳 + 加法发光）
+        const tongues = 18;
+        battleContext.globalCompositeOperation = "lighter";
+        for (let i = 0; i < tongues; i++) {
+          const a0 = (i / tongues) * Math.PI * 2 + t * 0.9;
+          const flick = Math.sin(t * 14 + i * 2.4) * 0.5 + 0.5;
+          const r0 = shieldR - 6 - flick * 4;
+          const r1 = shieldR + 8 + flick * 14;
+          const px = c.x + Math.cos(a0) * r0;
+          const py = cy + Math.sin(a0) * r0 * 0.72;
+          const qx = c.x + Math.cos(a0 + 0.18) * r1;
+          const qy = cy + Math.sin(a0 + 0.18) * r1 * 0.72;
+          const grad = battleContext.createLinearGradient(px, py, qx, qy);
+          grad.addColorStop(0, "#ffd080");
+          grad.addColorStop(.5, "#ff8a3c");
+          grad.addColorStop(1, "rgba(255,60,30,0)");
+          battleContext.fillStyle = grad;
+          battleContext.beginPath();
+          battleContext.moveTo(px, py);
+          battleContext.quadraticCurveTo(c.x + Math.cos(a0 + 0.09) * (r1 + 12), cy + Math.sin(a0 + 0.09) * (r1 + 12) * 0.72, qx, qy);
+          battleContext.quadraticCurveTo(c.x + Math.cos(a0 + 0.09) * (r0 - 4), cy + Math.sin(a0 + 0.09) * (r0 - 4) * 0.72, px, py);
+          battleContext.closePath(); battleContext.fill();
+        }
+
+        // 上飘余烬粒子（火焰中剥离的火星，旋转升腾）
+        for (let i = 0; i < 14; i++) {
+          const a0 = t * 1.6 + i * (Math.PI * 2 / 14);
+          const rise = (t * 18 + i * 23) % 90;
+          const ex = c.x + Math.cos(a0) * (shieldR - 8 + (i % 3) * 8);
+          const ey = cy - rise + Math.sin(a0) * 6;
+          const es = 2 + trialRand(i, 51) * 2.5;
+          battleContext.fillStyle = rise < 40 ? "rgba(255,220,120,.95)" : "rgba(255,120,40,.7)";
+          battleContext.beginPath(); battleContext.arc(ex, ey, es, 0, Math.PI * 2); battleContext.fill();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 内圈亮核（护盾贴身）
+        const core = battleContext.createRadialGradient(c.x, cy, 4, c.x, cy, shieldR - 10);
+        core.addColorStop(0, "rgba(255,235,180,.9)");
+        core.addColorStop(.6, "rgba(255,150,60,.35)");
+        core.addColorStop(1, "rgba(255,150,60,0)");
+        battleContext.fillStyle = core;
+        battleContext.beginPath(); battleContext.arc(c.x, cy, shieldR - 10, 0, Math.PI * 2); battleContext.fill();
+
+        // 护盾激活瞬间的闪亮描边（双层脉冲）
+        if (active) {
+          battleContext.globalAlpha = 0.55 + Math.sin(t * 10) * 0.2;
+          battleContext.strokeStyle = "#ffd080";
+          battleContext.lineWidth = 2.5;
+          battleContext.beginPath(); battleContext.arc(c.x, cy, shieldR, 0, Math.PI * 2); battleContext.stroke();
+          // 外圈扩散脉冲环
+          const pulse = (t * 1.2) % 1;
+          battleContext.globalAlpha = (1 - pulse) * 0.5;
+          battleContext.strokeStyle = "#ffb060";
+          battleContext.lineWidth = 3;
+          battleContext.beginPath(); battleContext.arc(c.x, cy, shieldR + pulse * 28, 0, Math.PI * 2); battleContext.stroke();
+          battleContext.globalAlpha = 1;
+        }
+
+        // 3) 灼烧火苗（靠近敌人持续扣血的视觉）
+        const burns = g.burnTargets || [];
+        for (const e of burns) {
+          if (!e) continue;
+          const life = Math.max(0, Math.min(1, e.life != null ? e.life : 0.5));
+          const fx = e.x != null ? e.x : c.x;
+          const fy = e.y != null ? e.y : c.y;
+          const fl = Math.sin(t * 20 + fx) * 3;
+          battleContext.globalAlpha = life;
+          const flg = battleContext.createLinearGradient(fx, fy, fx, fy - 26);
+          flg.addColorStop(0, "#ff8a3c");
+          flg.addColorStop(.6, "#ffb060");
+          flg.addColorStop(1, "rgba(255,200,120,0)");
+          battleContext.fillStyle = flg;
+          battleContext.beginPath();
+          battleContext.moveTo(fx - 8, fy);
+          battleContext.quadraticCurveTo(fx, fy - 22 + fl, fx + 8, fy);
+          battleContext.closePath(); battleContext.fill();
+          battleContext.fillStyle = "rgba(255,140,60,.35)";
+          battleContext.beginPath(); battleContext.ellipse(fx, fy, 12, 4, 0, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        battleContext.globalAlpha = 1;
+        battleContext.restore();
+      }
+
+      // —— 风之守护：主角四周青白旋转气流环，向外扩散击退 ——
+      // g.rings：[{r,life}] 扩散击退环；无状态则按秒表生成一波
+      function drawWindGuard(g) {
+        const c = trialCenter(g);
+        const t = trialTime(g);
+        const lv = trialLevel(g);
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+
+        const cy = c.y - 44;
+        const baseR = 70 + lv * 6;
+
+        // 1) 旋转气流（青白螺旋弧，多圈 + 加法发光 + 气刃拖尾）
+        battleContext.globalCompositeOperation = "lighter";
+        for (let ring = 0; ring < 3; ring++) {
+          const r = baseR + ring * 22;
+          const spin = t * (3 - ring * 0.6) + ring * 2.1;
+          battleContext.strokeStyle = ring === 0 ? "rgba(210,245,240,.8)" : "rgba(170,225,215,.5)";
+          battleContext.lineWidth = ring === 0 ? 4.5 : 2.8;
+          for (let s = 0; s < 3; s++) {
+            const a0 = spin + s * (Math.PI * 2 / 3);
+            battleContext.beginPath();
+            battleContext.arc(c.x, cy, r, a0, a0 + 1.9);
+            battleContext.stroke();
+          }
+        }
+
+        // 气刃拖尾（螺旋弧尾部的飞刃光点）
+        for (let i = 0; i < 8; i++) {
+          const a0 = t * 3 + i * (Math.PI * 2 / 8);
+          const r = baseR + 10 + Math.sin(t * 6 + i) * 8;
+          const fx = c.x + Math.cos(a0) * r;
+          const fy = cy + Math.sin(a0) * r * 0.8;
+          battleContext.fillStyle = "rgba(220,250,245,.9)";
+          battleContext.beginPath();
+          battleContext.moveTo(fx, fy - 5);
+          battleContext.lineTo(fx + Math.cos(a0 + Math.PI / 2) * 12, fy);
+          battleContext.lineTo(fx, fy + 5);
+          battleContext.closePath(); battleContext.fill();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 风眼亮核（青白）
+        const eye = battleContext.createRadialGradient(c.x, cy, 6, c.x, cy, baseR - 8);
+        eye.addColorStop(0, "rgba(235,255,250,.8)");
+        eye.addColorStop(.7, "rgba(200,240,235,.18)");
+        eye.addColorStop(1, "rgba(200,240,235,0)");
+        battleContext.fillStyle = eye;
+        battleContext.beginPath(); battleContext.arc(c.x, cy, baseR - 8, 0, Math.PI * 2); battleContext.fill();
+
+        // 2) 扩散击退环（g.rings；无状态则按秒表生成一波，双层波纹）
+        let rings = g.rings;
+        if (!rings || !rings.length) {
+          const ph = (t * 0.5) % 1;
+          rings = [{ r: 60 + ph * 210, life: 1 - ph }];
+        }
+        battleContext.globalCompositeOperation = "lighter";
+        for (const rg of rings) {
+          if (!rg) continue;
+          const life = Math.max(0, Math.min(1, rg.life != null ? rg.life : 0.6));
+          const r = rg.r != null ? rg.r : baseR;
+          battleContext.globalAlpha = life * 0.9;
+          battleContext.strokeStyle = "#d8f5ef";
+          battleContext.lineWidth = 6 - life * 3;
+          battleContext.beginPath(); battleContext.arc(c.x, cy, r, 0, Math.PI * 2); battleContext.stroke();
+          // 内层第二道波纹
+          battleContext.globalAlpha = life * 0.5;
+          battleContext.lineWidth = 2.5;
+          battleContext.beginPath(); battleContext.arc(c.x, cy, r * 0.88, 0, Math.PI * 2); battleContext.stroke();
+          // 旋转碎弧
+          battleContext.globalAlpha = life * 0.4;
+          battleContext.lineWidth = 2;
+          battleContext.beginPath(); battleContext.arc(c.x, cy, r * 0.82, t * 4, t * 4 + 2.4); battleContext.stroke();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        battleContext.globalAlpha = 1;
+        battleContext.restore();
+      }
+
+      // —— 木之守护：主角面前生成的木扦插（翠绿藤蔓木桩插敌，缠绕控制）——
+      // g.stakes：[{x,y,life,angle}] 木桩；g.vineTarget：{x,y,life} 被缠绕的敌人
+      function drawWoodGuard(g) {
+        const c = trialCenter(g);
+        const t = trialTime(g);
+        const lv = trialLevel(g);
+        const fx = (g && g.facing) || ((typeof battle !== "undefined" && battle && battle.player) ? battle.player.facing : 1) || 1;
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+
+        // 1) 面前扎根预兆（翠绿灵光 + 破土小苗 + 扩散生长波纹）
+        const frontX = c.x + fx * (70 + lv * 6);
+        const frontY = c.y;
+        const seedGlow = battleContext.createRadialGradient(frontX, frontY - 6, 4, frontX, frontY - 6, 34);
+        seedGlow.addColorStop(0, "rgba(120,230,150,.55)");
+        seedGlow.addColorStop(1, "rgba(120,230,150,0)");
+        battleContext.fillStyle = seedGlow;
+        battleContext.beginPath(); battleContext.arc(frontX, frontY - 6, 34, 0, Math.PI * 2); battleContext.fill();
+
+        // 生长波纹（从地面向上扩散的翠绿光环）
+        battleContext.globalCompositeOperation = "lighter";
+        const growPulse = (t * 0.9) % 1;
+        battleContext.globalAlpha = (1 - growPulse) * 0.6;
+        battleContext.strokeStyle = "#6fe08a";
+        battleContext.lineWidth = 3;
+        battleContext.beginPath(); battleContext.ellipse(frontX, frontY - 4, 20 + growPulse * 40, 8 + growPulse * 14, 0, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.globalAlpha = 1;
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 2) 木扦插（g.stakes；无状态则绘制一根破土中的演示木桩）
+        const stakes = g.stakes || [];
+        if (stakes.length) {
+          for (const s of stakes) {
+            if (!s) continue;
+            const life = Math.max(0, Math.min(1, s.life != null ? s.life : 1));
+            const sx = s.x != null ? s.x : frontX;
+            const sy = s.y != null ? s.y : frontY;
+            const ang = s.angle != null ? s.angle : -Math.PI / 2;
+            drawTrialStake(sx, sy, ang, life, lv);
+          }
+        } else {
+          const pop = Math.min(1, (t * 1.2) % 1.5);
+          drawTrialStake(frontX, frontY, -Math.PI / 2 + (1 - pop) * 0.4, Math.min(1, pop * 2), lv);
+        }
+
+        // 3) 缠绕藤蔓（g.vineTarget；缠绕控制敌人的视觉，发光藤）
+        if (g.vineTarget) {
+          const vt = g.vineTarget;
+          const life = Math.max(0, Math.min(1, vt.life != null ? vt.life : 1));
+          const vx = vt.x != null ? vt.x : c.x;
+          const vy = vt.y != null ? vt.y : c.y;
+          battleContext.globalCompositeOperation = "lighter";
+          battleContext.globalAlpha = life;
+          battleContext.strokeStyle = "#4ac06a";
+          battleContext.lineWidth = 5;
+          for (let k = 0; k < 3; k++) {
+            const a0 = k * (Math.PI * 2 / 3) + t * 1.5;
+            battleContext.beginPath();
+            battleContext.moveTo(vx - 18, vy);
+            for (let s = 1; s <= 6; s++) {
+              const f = s / 6;
+              battleContext.lineTo(vx - 18 + f * 36, vy - Math.sin(a0 + f * 4) * (26 + k * 4) - 4);
+            }
+            battleContext.stroke();
+          }
+          // 内芯亮藤
+          battleContext.globalAlpha = life * 0.8;
+          battleContext.strokeStyle = "#b8f0b0";
+          battleContext.lineWidth = 1.5;
+          for (let k = 0; k < 3; k++) {
+            const a0 = k * (Math.PI * 2 / 3) + t * 1.5;
+            battleContext.beginPath();
+            battleContext.moveTo(vx - 18, vy);
+            for (let s = 1; s <= 6; s++) {
+              const f = s / 6;
+              battleContext.lineTo(vx - 18 + f * 36, vy - Math.sin(a0 + f * 4) * (26 + k * 4) - 4);
+            }
+            battleContext.stroke();
+          }
+          battleContext.globalCompositeOperation = "source-over";
+          battleContext.fillStyle = "#8ad98a";
+          for (let k = 0; k < 4; k++) {
+            const a0 = k * (Math.PI / 2) + t * 2;
+            battleContext.beginPath();
+            battleContext.ellipse(vx + Math.cos(a0) * 16, vy - 14 + Math.sin(a0) * 10, 6, 3, a0, 0, Math.PI * 2);
+            battleContext.fill();
+          }
+        }
+
+        battleContext.globalAlpha = 1;
+        battleContext.restore();
+      }
+
+      // 木辅助：绘制单根木桩（棕木 + 翠绿藤蔓缠绕）
+      function drawTrialStake(sx, sy, ang, alpha, lv) {
+        const len = 66 + lv * 6;
+        const half = 10 + lv * 1.5;
+        battleContext.save();
+        battleContext.translate(sx, sy);
+        battleContext.rotate(ang);
+        battleContext.globalAlpha = alpha;
+
+        // 木桩主体（上尖下粗的褐色木桩）
+        const wood = battleContext.createLinearGradient(-half, 0, half, 0);
+        wood.addColorStop(0, "#8a5a30");
+        wood.addColorStop(.5, "#a8743c");
+        wood.addColorStop(1, "#6a4420");
+        battleContext.fillStyle = wood;
+        battleContext.beginPath();
+        battleContext.moveTo(0, -len);
+        battleContext.lineTo(half, -len + 16);
+        battleContext.lineTo(half * 0.82, 0);
+        battleContext.lineTo(-half * 0.82, 0);
+        battleContext.lineTo(-half, -len + 16);
+        battleContext.closePath(); battleContext.fill();
+        battleContext.strokeStyle = "#3a2812"; battleContext.lineWidth = 1.5; battleContext.stroke();
+        // 木纹
+        battleContext.strokeStyle = "rgba(58,40,18,.5)"; battleContext.lineWidth = 1;
+        battleContext.beginPath(); battleContext.moveTo(-half * 0.5, -len + 22); battleContext.lineTo(half * 0.5, -len + 22); battleContext.stroke();
+        battleContext.beginPath(); battleContext.moveTo(-half * 0.4, -len + 36); battleContext.lineTo(half * 0.4, -len + 36); battleContext.stroke();
+
+        // 翠绿藤蔓螺旋缠绕
+        battleContext.strokeStyle = "#4ac06a"; battleContext.lineWidth = 3;
+        for (let i = 0; i < 3; i++) {
+          const yy = -len + 14 + i * 15;
+          battleContext.beginPath();
+          battleContext.moveTo(-half * 0.8, yy);
+          battleContext.quadraticCurveTo(0, yy - 6, half * 0.8, yy + 2);
+          battleContext.stroke();
+        }
+        // 藤叶
+        battleContext.fillStyle = "#8ad98a";
+        for (let i = 0; i < 3; i++) {
+          const yy = -len + 20 + i * 15;
+          battleContext.beginPath(); battleContext.ellipse(half * 0.7, yy + 2, 7, 3.4, 0.5, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        battleContext.restore();
+      }
+
+      // —— 土之守护：以主角为中心向外扩展的沙尘暴（黄褐沙尘，减速感）——
+      // g.pulse 0..1 扩散进度（可选）；g.sand：[{x,y,life}] 沙尘粒子
+      function drawEarthGuard(g) {
+        const c = trialCenter(g);
+        const t = trialTime(g);
+        const lv = trialLevel(g);
+        battleContext.save();
+        battleContext.lineJoin = "round"; battleContext.lineCap = "round";
+
+        const cy = c.y - 24;
+        const maxR = 260 + lv * 16;
+
+        // 1) 扩展沙尘环（黄褐渐晕，由内向外扩散）
+        const ph = (g && g.pulse != null) ? Math.max(0, Math.min(1, g.pulse)) : ((t * 0.45) % 1);
+        const r = 30 + ph * maxR;
+        const dust = battleContext.createRadialGradient(c.x, cy, r * 0.5, c.x, cy, r);
+        dust.addColorStop(0, "rgba(216,176,96,.5)");
+        dust.addColorStop(.55, "rgba(176,138,64,.34)");
+        dust.addColorStop(1, "rgba(176,138,64,0)");
+        battleContext.fillStyle = dust;
+        battleContext.beginPath(); battleContext.arc(c.x, cy, r, 0, Math.PI * 2); battleContext.fill();
+
+        // 旋转涡流（多条螺旋沙线，营造卷入减速感）
+        battleContext.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 6; i++) {
+          const a0 = t * 2.2 + i * (Math.PI * 2 / 6);
+          const rr = r * (0.35 + 0.65 * ((i % 3) / 3));
+          battleContext.strokeStyle = "rgba(230,200,120,.45)";
+          battleContext.lineWidth = 2.5 - (i % 3) * 0.6;
+          battleContext.beginPath();
+          battleContext.arc(c.x, cy, rr, a0, a0 + 1.4 + (i % 3) * 0.5);
+          battleContext.stroke();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 环缘沙尘描边
+        battleContext.globalAlpha = 0.5 * (1 - ph);
+        battleContext.strokeStyle = "#c9a25a";
+        battleContext.lineWidth = 8 - ph * 5;
+        battleContext.beginPath(); battleContext.arc(c.x, cy, r, 0, Math.PI * 2); battleContext.stroke();
+        battleContext.globalAlpha = 1;
+
+        // 2) 环绕沙尘粒子（g.sand；无状态则按秒表生成）
+        let sand = g.sand;
+        if (!sand || !sand.length) {
+          sand = [];
+          for (let i = 0; i < 26; i++) {
+            const ang = trialRand(i, 5) * Math.PI * 2 + t * (0.5 + trialRand(i, 11) * 0.6);
+            const dist = trialRand(i, 17) * maxR;
+            sand.push({ x: c.x + Math.cos(ang) * dist, y: cy + Math.sin(ang) * dist * 0.5, life: 0.5 + trialRand(i, 23) * 0.5 });
+          }
+        }
+        for (const s of sand) {
+          if (!s) continue;
+          const life = Math.max(0, Math.min(1, s.life != null ? s.life : 0.6));
+          const sx = s.x != null ? s.x : c.x;
+          const sy = s.y != null ? s.y : cy;
+          const size = 2 + trialRand(Math.floor(sx + sy), 31) * 4;
+          battleContext.globalAlpha = life * 0.8;
+          battleContext.fillStyle = life > 0.55 ? "#e8c878" : "#b08a40";
+          battleContext.beginPath(); battleContext.arc(sx, sy, size, 0, Math.PI * 2); battleContext.fill();
+        }
+
+        // 飞石粒子（被卷起的碎石，带拖尾，加法发光）
+        battleContext.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 8; i++) {
+          const a0 = t * (2.5 + (i % 4) * 0.5) + i * (Math.PI * 2 / 8);
+          const rr = 20 + ((t * 30 + i * 40) % (maxR * 0.9));
+          const sx = c.x + Math.cos(a0) * rr;
+          const sy = cy + Math.sin(a0) * rr * 0.45 - Math.sin(t * 3 + i) * 10;
+          const ss = 2 + trialRand(i, 61) * 3;
+          battleContext.fillStyle = "rgba(210,170,90,.9)";
+          battleContext.beginPath(); battleContext.arc(sx, sy, ss, 0, Math.PI * 2); battleContext.fill();
+        }
+        battleContext.globalCompositeOperation = "source-over";
+
+        // 地面沙尘层（减速的厚重感）
+        const groundDust = battleContext.createLinearGradient(0, c.y - 6, 0, c.y + 40);
+        groundDust.addColorStop(0, "rgba(216,176,96,.28)");
+        groundDust.addColorStop(1, "rgba(176,138,64,0)");
+        battleContext.globalAlpha = 1;
+        battleContext.fillStyle = groundDust;
+        battleContext.beginPath(); battleContext.ellipse(c.x, c.y + 10, maxR * 0.9, 34, 0, 0, Math.PI * 2); battleContext.fill();
+
+        battleContext.restore();
+      }
+
+      // —— 试炼演武场背景（独立演武场/擂台氛围，与副本背景区分）——
+      // 如工程采用独立 canvas / 或作为试炼模式默认背景，可调用本函数。
+      function drawTrialArena() {
+        const w = battleCanvas.width, h = battleCanvas.height;
+        // 演武场：暖黄纸色天幕 + 朱砂红旌旗 + 石板擂台
+        const sky = battleContext.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#2b2118"); sky.addColorStop(.45, "#4a3726"); sky.addColorStop(.75, "#7a5a3a"); sky.addColorStop(1, "#9a7448");
+        battleContext.fillStyle = sky; battleContext.fillRect(0, 0, w, h);
+        // 高悬日轮（演武场午后暖阳）
+        battleContext.fillStyle = "rgba(240,200,130,.7)";
+        battleContext.beginPath(); battleContext.arc(660, 88, 40, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(240,200,130,.3)";
+        battleContext.beginPath(); battleContext.arc(660, 88, 58, 0, Math.PI * 2); battleContext.fill();
+        // 远山/围墙剪影
+        battleContext.fillStyle = "#3a2c1c";
+        battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND); battleContext.lineTo(120, 238); battleContext.lineTo(280, BATTLE_GROUND); battleContext.lineTo(460, 250); battleContext.lineTo(660, BATTLE_GROUND); battleContext.lineTo(830, 240); battleContext.lineTo(960, BATTLE_GROUND); battleContext.fill();
+        // 围墙雉堞
+        battleContext.fillStyle = "#4a3726";
+        for (let i = 0; i < 24; i++) battleContext.fillRect(i * 42, 200, 20, 10);
+        // 朱砂红旌旗（演武场）
+        for (let i = 0; i < 5; i++) drawBanner(120 + i * 190, 200, "#b03a2e");
+        // 石板擂台（主角活动区）
+        battleContext.fillStyle = "#6a5236";
+        battleContext.fillRect(0, BATTLE_GROUND, w, h - BATTLE_GROUND);
+        battleContext.fillStyle = "#57422c"; battleContext.fillRect(0, BATTLE_GROUND, w, 6);
+        // 擂台石砖缝
+        battleContext.strokeStyle = "rgba(40,30,18,.5)"; battleContext.lineWidth = 1;
+        for (let i = 0; i < 16; i++) {
+          const sx = (i * 131 + 30) % w;
+          battleContext.beginPath(); battleContext.moveTo(sx, BATTLE_GROUND + 6); battleContext.lineTo(sx + 30, BATTLE_GROUND + 40); battleContext.stroke();
+        }
+        for (let i = 0; i < 6; i++) {
+          battleContext.beginPath(); battleContext.moveTo(0, BATTLE_GROUND + 16 + i * 16); battleContext.lineTo(w, BATTLE_GROUND + 16 + i * 16); battleContext.stroke();
+        }
+        // 擂台边缘朱砂纹
+        battleContext.strokeStyle = "rgba(176,58,46,.5)"; battleContext.lineWidth = 3;
+        battleContext.strokeRect(60, BATTLE_GROUND + 4, w - 120, h - BATTLE_GROUND - 14);
+        // 两侧火炬
+        drawTrialTorch(90, BATTLE_GROUND);
+        drawTrialTorch(870, BATTLE_GROUND);
+      }
+
+      // 演武场辅助：火炬
+      function drawTrialTorch(tx, ground) {
+        battleContext.save();
+        battleContext.strokeStyle = "#3a2812"; battleContext.lineWidth = 4;
+        battleContext.beginPath(); battleContext.moveTo(tx, ground); battleContext.lineTo(tx, ground - 44); battleContext.stroke();
+        battleContext.fillStyle = "#b03a2e";
+        battleContext.beginPath(); battleContext.moveTo(tx - 10, ground - 44); battleContext.lineTo(tx, ground - 62); battleContext.lineTo(tx + 10, ground - 44); battleContext.closePath(); battleContext.fill();
+        battleContext.fillStyle = "rgba(255,170,70,.8)";
+        battleContext.beginPath(); battleContext.arc(tx, ground - 58, 5, 0, Math.PI * 2); battleContext.fill();
+        battleContext.fillStyle = "rgba(255,170,70,.3)";
+        battleContext.beginPath(); battleContext.arc(tx, ground - 58, 12, 0, Math.PI * 2); battleContext.fill();
+        battleContext.restore();
+      }
+
       // 战斗操作绑定

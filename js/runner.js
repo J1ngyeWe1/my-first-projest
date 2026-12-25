@@ -10,8 +10,8 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
       const FLIGHT_LAND_INVINCIBLE = 0.6;       // 落地后无敌时长（秒），避免落地即撞
       const canvas = document.getElementById("game-canvas");
       const context = canvas.getContext("2d");
-      const battleCanvas = document.getElementById("battle-canvas");
-      const battleContext = battleCanvas.getContext("2d");
+      let battleCanvas = document.getElementById("battle-canvas");
+      let battleContext = battleCanvas.getContext("2d");
       const views = [...document.querySelectorAll(".view")];
       const nameInput = document.getElementById("player-name");
 
