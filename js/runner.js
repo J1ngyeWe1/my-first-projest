@@ -310,7 +310,7 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
         game.runCoins += multiplier;
         save.coins += multiplier;
         for (let i = 0; i < 7; i++) game.particles.push({ x: 150 + Math.random() * 18, y: 345 - Math.random() * 38, vx: (Math.random() - .5) * 100, vy: -Math.random() * 120, life: .45, color: "#d7f36a" });
-        persist();
+        // 仅更新内存，不在此处写 localStorage（金币高频，写盘推迟到结束/切页/切后台）
       }
       function hitObstacle(obstacle) {
         if (game.flightActive) return false;
@@ -656,7 +656,11 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
 
       // —— 页面可见性：切后台/失焦时暂停战斗，恢复时重置时间戳避免追帧 ——
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) return;
+        if (document.hidden) {
+          // 切后台：若跑酷进行中，把累计金币立即落盘（避免中途丢失），副本由结束/切页逻辑负责
+          if (game?.running) persist();
+          return;
+        }
         // 页面重新可见：重置跑酷与副本的 lastFrame，令恢复后的第一帧 dt 从 0 开始
         if (game?.running) { lastFrame = performance.now(); }
         if (battle && battle.stage !== "victory" && battle.stage !== "defeat") { battleLastFrame = performance.now(); }
