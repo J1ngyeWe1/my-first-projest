@@ -1611,7 +1611,7 @@ function bindTrialEvents() {
   if (homeBtn) homeBtn.addEventListener("click", () => { stopTrial(); showView("home-view"); });
 
   const endlessNextBtn = document.getElementById("trial-endless-next");
-  if (endlessNextBtn) endlessNextBtn.addEventListener("click", () => { stopTrial(); startTrial("guanyu", "endless"); });
+  if (endlessNextBtn) endlessNextBtn.addEventListener("click", () => { const heroId = trial && trial.hero ? trial.hero.id : "guanyu"; stopTrial(); startTrial(heroId, "endless"); });
 
   // 触屏
   const bindTouch = (id, fn) => {
