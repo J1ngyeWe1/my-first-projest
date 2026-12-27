@@ -1124,8 +1124,6 @@ function updateTrialFloaters(dt) {
 // ---------------------------------------------------------------------
 // 输入
 // ---------------------------------------------------------------------
-function trialMove(dir) { if (trial) trial.player.moveDir = dir; }
-
 function trialJump() {
   if (!trial || trial.pending || trial.stage === "victory" || trial.stage === "defeat") return;
   const p = trial.player;
@@ -1617,12 +1615,34 @@ function bindTrialEvents() {
   const bindTouch = (id, fn) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener("pointerdown", e => { e.preventDefault(); fn(); });
-    el.addEventListener("pointerup", () => trialMove(0));
-    el.addEventListener("pointercancel", () => trialMove(0));
+    el.addEventListener("pointerdown", e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* 忽略 */ } fn(); });
+    // attack/jump 为瞬时动作，无方向副作用，无需处理释放事件
   };
-  bindTouch("trial-touch-left", () => trialMove(-1));
-  bindTouch("trial-touch-right", () => trialMove(1));
+  // 方向键独立状态：左右分别跟踪，组合得出 moveDir（同时按/松开任一时不误清零）
+  const trialDir = { left: false, right: false };
+  const trialApplyDir = () => {
+    if (!trial || !trial.player) return;
+    const dir = (trialDir.right ? 1 : 0) - (trialDir.left ? 1 : 0);
+    trial.player.moveDir = dir;
+    if (dir !== 0) trial.player.facing = dir;
+  };
+  const bindDirTouch = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch { /* 忽略 */ }
+      trialDir[key] = true;
+      trialApplyDir();
+    });
+    const release = () => { trialDir[key] = false; trialApplyDir(); };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", release);
+    el.addEventListener("lostpointercapture", release);
+  };
+  bindDirTouch("trial-touch-left", "left");
+  bindDirTouch("trial-touch-right", "right");
   bindTouch("trial-touch-attack", () => trialAttack());
   bindTouch("trial-touch-jump", () => trialJump());
 
@@ -1632,8 +1652,8 @@ function bindTrialEvents() {
   // 键盘
   window.addEventListener("keydown", event => {
     if (!trial) return;
-    if (event.code === "ArrowLeft" || event.code === "KeyA") { trial.player.moveDir = -1; trial.player.facing = -1; }
-    if (event.code === "ArrowRight" || event.code === "KeyD") { trial.player.moveDir = 1; trial.player.facing = 1; }
+    if (event.code === "ArrowLeft" || event.code === "KeyA") { trialDir.left = true; trialApplyDir(); }
+    if (event.code === "ArrowRight" || event.code === "KeyD") { trialDir.right = true; trialApplyDir(); }
     if (event.code === "KeyJ" || event.code === "Space") { event.preventDefault(); trialAttack(); }
     if (event.code === "KeyW" || event.code === "ArrowUp" || event.code === "KeyK") { event.preventDefault(); trialJump(); }
     if (event.code === "KeyQ") { event.preventDefault(); trialCastSkill(0); }
@@ -1641,7 +1661,8 @@ function bindTrialEvents() {
   });
   window.addEventListener("keyup", event => {
     if (!trial) return;
-    if (event.code === "ArrowLeft" || event.code === "KeyA" || event.code === "ArrowRight" || event.code === "KeyD") trial.player.moveDir = 0;
+    if (event.code === "ArrowLeft" || event.code === "KeyA") { trialDir.left = false; trialApplyDir(); }
+    if (event.code === "ArrowRight" || event.code === "KeyD") { trialDir.right = false; trialApplyDir(); }
   });
 
   // 页面可见性：切后台/失焦时暂停试炼，恢复时重置时间戳避免追帧
