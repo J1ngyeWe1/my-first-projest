@@ -654,6 +654,14 @@ const STORAGE_KEY = "qunying-run-save-v1";          // 跑酷存档（金币/道
       window.addEventListener("keyup", event => { if (!battle && event.code === "ArrowDown") duck(false); });
       window.addEventListener("blur", () => duck(false));
 
+      // —— 页面可见性：切后台/失焦时暂停战斗，恢复时重置时间戳避免追帧 ——
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) return;
+        // 页面重新可见：重置跑酷与副本的 lastFrame，令恢复后的第一帧 dt 从 0 开始
+        if (game?.running) { lastFrame = performance.now(); }
+        if (battle && battle.stage !== "victory" && battle.stage !== "defeat") { battleLastFrame = performance.now(); }
+      });
+
       updateHomeStats();
       drawTitleScene();
       function drawTitleScene() {

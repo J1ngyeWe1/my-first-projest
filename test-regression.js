@@ -210,6 +210,11 @@ class FakeDocument {
     return null;
   }
 
+  // visibilitychange 等事件：桩为 no-op（测试不模拟切后台场景）
+  addEventListener() {}
+  removeEventListener() {}
+  get hidden() { return false; }
+
   // requestAnimationFrame 由测试手动推进
   requestAnimationFrame(cb) {
     const id = ++this._rafId;

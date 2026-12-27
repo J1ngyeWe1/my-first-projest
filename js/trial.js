@@ -1643,6 +1643,12 @@ function bindTrialEvents() {
     if (!trial) return;
     if (event.code === "ArrowLeft" || event.code === "KeyA" || event.code === "ArrowRight" || event.code === "KeyD") trial.player.moveDir = 0;
   });
+
+  // 页面可见性：切后台/失焦时暂停试炼，恢复时重置时间戳避免追帧
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (trial) trialLastFrame = performance.now();
+  });
 }
 
 bindTrialEvents();
